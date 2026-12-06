@@ -34,6 +34,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/auth/**", "/api/slots/available", "/api/payments/**").permitAll()
+                .requestMatchers("/api/business/team/**").hasRole("BUSINESS")
                 .requestMatchers("/api/business/**").hasAnyRole("BUSINESS", "DOCTOR")
                 .requestMatchers("/api/doctor/**").hasRole("DOCTOR")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

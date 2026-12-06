@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patient Portal Demo — SecondServe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/variables.css" />
+  <link rel="stylesheet" href="../../css/reset.css" />
+  <link rel="stylesheet" href="../../css/components.css" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+  <link rel="stylesheet" href="../../css/customer-demo.css" />
+</head>
+<body data-page="customer-demo">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <a href="../../landing.html" class="brand-logo">
+          <span class="brand-mark" aria-hidden="true">+</span>
+          <span>SecondServe</span>
+        </a>
+        <nav class="sidebar-nav" aria-label="Patient portal demo navigation">
+          <span class="sidebar-label">Patient Portal · Demo</span>
+          <span class="nav-item is-active" aria-current="page">My Hub</span>
+          <span class="nav-item demo-nav-disabled" aria-disabled="true">Explore Providers</span>
+          <span class="nav-item demo-nav-disabled" aria-disabled="true">Doctor Availability</span>
+          <span class="nav-item demo-nav-disabled" aria-disabled="true">Bookings &amp; Waitlists</span>
+          <span class="nav-item demo-nav-disabled" aria-disabled="true">Payments &amp; Refunds</span>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="demo-sidebar-note">Sample account only</div>
+        <a class="btn btn-logout demo-sidebar-login" href="../../login.html">Patient Sign In</a>
+      </div>
+    </aside>
+
+    <main class="main-workspace customer-demo-workspace">
+      <div class="customer-demo-banner" role="note">
+        <strong>PUBLIC DEMO · FICTIONAL DATA</strong>
+        <span>This preview uses invented sample details. No real patient records are shown or changed.</span>
+      </div>
+
+      <div class="page-header">
+        <div>
+          <span class="customer-demo-eyebrow">YOUR SECOND SERVE · HOME</span>
+          <h1>Welcome back, Alex</h1>
+          <p>Preview how a patient can track appointments, priority offers, and waitlists.</p>
+        </div>
+        <div class="customer-demo-actions">
+          <a href="../../login.html" class="btn btn-outline">Sign in</a>
+          <a href="../../register.html?role=CUSTOMER" class="btn btn-primary">Create patient account</a>
+        </div>
+      </div>
+
+      <section class="kpi-grid" aria-label="Sample patient account summary">
+        <article class="kpi-card kpi-card-highlight">
+          <div class="kpi-label">ACTIVE PRIORITY OFFERS</div>
+          <div class="kpi-value">1</div>
+          <div class="kpi-sub">Sample time-limited offer</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">APPOINTMENTS &amp; REQUESTS</div>
+          <div class="kpi-value">2</div>
+          <div class="kpi-sub">Sample bookings</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">ACTIVE WAITLISTS</div>
+          <div class="kpi-value">1</div>
+          <div class="kpi-sub">Sample waitlist</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">EARLIER SLOTS CLAIMED</div>
+          <div class="kpi-value">3</div>
+          <div class="kpi-sub">Sample recovered appointments</div>
+        </article>
+      </section>
+
+      <section class="panel-card customer-demo-offer" aria-labelledby="sampleOfferTitle">
+        <div>
+          <span class="badge badge-coral">SAMPLE PRIORITY OFFER</span>
+          <h2 id="sampleOfferTitle">An earlier appointment is available</h2>
+          <p>Lotus Wellness Clinic · Skin consultation</p>
+          <strong class="customer-demo-offer-time">18 Dec 2026 · 10:30 AM</strong>
+        </div>
+        <a href="../../login.html" class="btn btn-primary">Sign in to manage offers</a>
+      </section>
+
+      <section class="panel-card" aria-labelledby="sampleAppointmentsTitle">
+        <div class="panel-header">
+          <div>
+            <h2 id="sampleAppointmentsTitle">Upcoming Appointments &amp; Requests</h2>
+            <p>Example appointments in a sample patient account.</p>
+          </div>
+          <a href="../../login.html" class="btn btn-outline btn-sm">View your bookings</a>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr><th>Provider</th><th>Service</th><th>Scheduled</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Lotus Wellness Clinic</strong></td>
+                <td>Skin consultation</td>
+                <td>18 Dec 2026 · 10:30 AM</td>
+                <td><span class="badge badge-lime">CONFIRMED</span></td>
+              </tr>
+              <tr>
+                <td><strong>Riverside Dental Studio</strong></td>
+                <td>Dental check-up</td>
+                <td>22 Dec 2026 · 2:00 PM</td>
+                <td><span class="badge badge-coral">WAITLISTED</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="customer-demo-bottom">
+        <article class="panel-card">
+          <span class="customer-demo-eyebrow">SAMPLE WAITLIST</span>
+          <h2>Riverside Dental Studio</h2>
+          <p>Dental check-up · Looking for an earlier slot</p>
+          <span class="badge badge-neutral">DEMO ONLY</span>
+        </article>
+        <article class="customer-demo-private">
+          <h2>Ready to use your own patient portal?</h2>
+          <p>Create an account or sign in to see only your own bookings, offers, and profile.</p>
+          <div class="customer-demo-actions">
+            <a href="../../register.html?role=CUSTOMER" class="btn btn-primary btn-sm">Create account</a>
+            <a href="../../login.html" class="btn btn-outline btn-sm">Sign in</a>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

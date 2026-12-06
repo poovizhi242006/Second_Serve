@@ -26,6 +26,21 @@ function getBusinessPortalToken() {
   return user ? Auth.getBackendToken(user.role) : null;
 }
 
+function handleHospitalSessionError(error) {
+  if (error.status === 401) {
+    Auth.logout();
+    return true;
+  }
+  if (error.status === 403) {
+    UI.showToast(
+      'The backend denied access to this hospital page. Restart or redeploy the latest backend to enable doctor access. You are still signed in.',
+      'error'
+    );
+    return true;
+  }
+  return false;
+}
+
 function findPortalBusiness(db, user) {
   const businessById = db.businesses.find((business) =>
     String(business.id) === String(user.businessId)
@@ -50,6 +65,13 @@ function findPortalBusiness(db, user) {
 document.addEventListener('DOMContentLoaded', () => {
   const user = getBusinessPortalUser();
   if (!user) return;
+  if (user.role === 'DOCTOR' && document.body.dataset.page === 'business-team') {
+    window.location.replace(Auth.getPortalUrl('DOCTOR'));
+    return;
+  }
+  document.querySelectorAll('.doctor-hidden').forEach((item) => {
+    item.hidden = user.role === 'DOCTOR';
+  });
   const hospitalWorkspace = document.getElementById('hospitalAdminWorkspace');
   if (hospitalWorkspace) hospitalWorkspace.hidden = false;
   const cachedDb = MockBackend.init();
@@ -73,10 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderHospitalTeamPage(cachedBusiness);
         lastTeamRefreshError = '';
       } catch (error) {
-        if (error.status === 401 || error.status === 403) {
-          Auth.logout();
-          return;
-        }
+        if (handleHospitalSessionError(error)) return;
         const accountMissing = handleMissingHospitalAccount(error);
         if (!accountMissing && error.message !== lastTeamRefreshError) {
           UI.showToast(`Doctor review status could not be refreshed: ${error.message}`, 'error');
@@ -118,6 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
       initialSyncComplete = true;
       cachedBusiness = findPortalBusiness(db, user);
       renderBusinessPortal(db);
+      if (user.role === 'DOCTOR') return;
       startTeamRefresh();
       if (!cachedBusiness) return;
 
@@ -126,10 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderBusinessPortal(MockBackend.init());
         await syncHospitalAppointmentsToBackend(MockBackend.init(), cachedBusiness);
       } catch (error) {
-        if (error.status === 401 || error.status === 403) {
-          Auth.logout();
-          return;
-        }
+        if (handleHospitalSessionError(error)) return;
         if (!handleMissingHospitalAccount(error)) {
           UI.showToast(`Secure hospital data could not be refreshed: ${error.message}`, 'error');
         }
@@ -253,7 +270,10 @@ function hydrateSidebar(user, business) {
         icon: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'
       }
     ];
-    nav.innerHTML = `<span class="sidebar-label">Hospital Workspace</span>${links.map((item) => `
+    const visibleLinks = user.role === 'DOCTOR'
+      ? links.filter((item) => item.page !== 'business-team')
+      : links;
+    nav.innerHTML = `<span class="sidebar-label">Hospital Workspace</span>${visibleLinks.map((item) => `
       <a href="${item.href}" class="nav-item${item.page === document.body.dataset.page ? ' is-active' : ''}"${item.page === document.body.dataset.page ? ' aria-current="page"' : ''}>
         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${item.icon}</svg>
         <span>${item.label}</span>
@@ -1563,14 +1583,29 @@ function renderOperationsQueue(db, business, bizSlots) {
 function renderSchedulePage(db, business) {
   if (!business) return;
 
+  const user = getBusinessPortalUser();
+  const doctorOwnerId = user && user.role === 'DOCTOR'
+    ? String(user.backendUserId || user.id)
+    : null;
   const serviceSelect = document.getElementById('slotServiceId');
-  const bizServices = db.services.filter((s) => s.businessId === business.id && s.active && !s.deleted);
+  const bizServices = db.services.filter((service) =>
+    String(service.businessId) === String(business.id) &&
+    service.active &&
+    !service.deleted &&
+    (!doctorOwnerId || String(service.doctorUserId) === doctorOwnerId)
+  );
   const doctorSelect = document.getElementById('slotDoctorId');
   if (doctorSelect) {
     const activeDoctors = (readHospitalTeam(business.id) || []).filter((member) => member.status === 'ACTIVE');
-    doctorSelect.innerHTML = `<option value="">Hospital-wide availability</option>${activeDoctors.map((member) =>
-      `<option value="${UI.escapeHtml(member.id)}">${UI.escapeHtml(member.name)}</option>`
-    ).join('')}`;
+    if (doctorOwnerId) {
+      doctorSelect.innerHTML = `<option value="${UI.escapeHtml(doctorOwnerId)}">${UI.escapeHtml(user.fullName)}</option>`;
+      doctorSelect.disabled = true;
+    } else {
+      doctorSelect.disabled = false;
+      doctorSelect.innerHTML = `<option value="">Hospital-wide availability</option>${activeDoctors.map((member) =>
+        `<option value="${UI.escapeHtml(member.serverId || member.id)}">${UI.escapeHtml(member.name)}</option>`
+      ).join('')}`;
+    }
   }
 
   if (serviceSelect) {
@@ -2035,6 +2070,12 @@ function executeAutomaticMatchingEngine(db, slotId) {
 function renderServicesPage(db, business) {
   if (!business) return;
 
+  const user = getBusinessPortalUser();
+  const description = document.querySelector('.page-header p');
+  if (description && user.role === 'DOCTOR') {
+    description.textContent = 'Add services for your doctor profile. Other doctors at this hospital will not see or manage them.';
+  }
+
   const form = document.getElementById('addServiceForm');
   if (form && !form.dataset.bound) {
     form.dataset.bound = 'true';
@@ -2050,14 +2091,18 @@ function renderServicesPage(db, business) {
         return;
       }
 
-      latestDb.services.push({
+      const service = {
         id: Date.now(),
         businessId: business.id,
         name,
         durationMinutes,
         price: price || 0,
         active: true
-      });
+      };
+      if (user.role === 'DOCTOR') {
+        service.doctorUserId = String(user.backendUserId || user.id);
+      }
+      latestDb.services.push(service);
 
       const cloudConfigured = typeof FirebaseBridge !== 'undefined' && FirebaseBridge.init();
       const cloudSaved = await MockBackend.save(latestDb);
@@ -2078,7 +2123,15 @@ function drawServicesGrid(db, business) {
   const container = document.getElementById('servicesListGrid');
   if (!container) return;
 
-  const services = db.services.filter((s) => s.businessId === business.id && !s.deleted);
+  const user = getBusinessPortalUser();
+  const doctorOwnerId = user && user.role === 'DOCTOR'
+    ? String(user.backendUserId || user.id)
+    : null;
+  const services = db.services.filter((service) =>
+    String(service.businessId) === String(business.id) &&
+    !service.deleted &&
+    (!doctorOwnerId || String(service.doctorUserId) === doctorOwnerId)
+  );
   if (services.length === 0) {
     container.innerHTML =
       '<div class="empty-state">No services added yet. Use the form above to add your first service.</div>';
@@ -2112,7 +2165,12 @@ function drawServicesGrid(db, business) {
     btn.addEventListener('click', () => {
       const latestDb = MockBackend.init();
       const id = Number(btn.dataset.toggleSrv);
-      const srv = latestDb.services.find((s) => s.id === id && s.businessId === business.id && !s.deleted);
+      const srv = latestDb.services.find((service) =>
+        service.id === id &&
+        String(service.businessId) === String(business.id) &&
+        !service.deleted &&
+        (!doctorOwnerId || String(service.doctorUserId) === doctorOwnerId)
+      );
       if (srv) {
         srv.active = !srv.active;
         MockBackend.save(latestDb);
@@ -2127,7 +2185,11 @@ function drawServicesGrid(db, business) {
       const latestDb = MockBackend.init();
       const id = Number(btn.dataset.deleteSrv);
       const service = latestDb.services.find(
-        (item) => item.id === id && item.businessId === business.id && !item.deleted
+        (item) =>
+          item.id === id &&
+          String(item.businessId) === String(business.id) &&
+          !item.deleted &&
+          (!doctorOwnerId || String(item.doctorUserId) === doctorOwnerId)
       );
       if (!service) {
         UI.showToast('This service is already removed.', 'error');
