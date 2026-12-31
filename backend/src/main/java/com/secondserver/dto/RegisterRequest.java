@@ -28,4 +28,7 @@ public class RegisterRequest {
     private String category;
     private String city;
     private String licenseNumber;
+
+    /** Firebase proof of the email, needed only to take over a hospital the administrator connected. */
+    private String idToken;
 }

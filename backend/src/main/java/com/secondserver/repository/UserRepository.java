@@ -13,6 +13,7 @@ import java.util.List;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     boolean existsByEmail(String email);
+    boolean existsByEmailAndRoleAndActiveTrue(String email, Role role);
     List<User> findByBusinessIdAndRoleOrderByFullNameAsc(Long businessId, Role role);
     List<User> findByRoleOrderByFullNameAsc(Role role);
     List<User> findByRoleAndActiveTrueOrderByBusinessNameAsc(Role role);

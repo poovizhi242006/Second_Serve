@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return () => clearTimeout(timer);
   };
 
-  // 1. Google. The login page works out the account; the register page has already chosen "patient".
+  // 1. Google, for patients only. The register page has already chosen "patient"; the login page asks first.
   const googleBtn = document.getElementById('googleRealLoginBtn');
   const newPatientModal = document.getElementById('googleRoleModal');
   const showNewPatientModal = (open) => {
@@ -40,13 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const originalHtml = googleBtn.innerHTML;
       googleBtn.textContent = 'Connecting to Google...';
 
-      let res;
-      if (isLoginPage) {
-        res = await Auth.signInWithGoogle();
-      } else {
-        res = await Auth.loginWithFirebaseGoogle(null, '', 'CUSTOMER');
-        if (res.needsRole) res = await Auth.loginWithFirebaseGoogle('CUSTOMER', '', 'CUSTOMER');
-      }
+      let res = await Auth.signInWithGoogle();
+      if (res.needsRole && !isLoginPage) res = await Auth.startPatientWithGoogle();
 
       googleBtn.disabled = false;
       googleBtn.innerHTML = originalHtml;
@@ -78,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     confirmBtn.addEventListener('click', async () => {
       confirmBtn.disabled = true;
-      const res = await Auth.loginWithFirebaseGoogle('CUSTOMER', '', 'CUSTOMER');
+      const res = await Auth.startPatientWithGoogle();
       if (res.ok) {
         window.location.href = res.redirectUrl;
         return;

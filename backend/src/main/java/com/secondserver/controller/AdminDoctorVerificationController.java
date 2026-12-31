@@ -2,6 +2,7 @@ package com.secondserver.controller;
 
 import com.secondserver.dto.DoctorVerificationResponse;
 import com.secondserver.dto.AdminBusinessOptionResponse;
+import com.secondserver.dto.ConnectHospitalRequest;
 import com.secondserver.dto.DoctorAccountRequest;
 import com.secondserver.dto.DoctorAccountResponse;
 import com.secondserver.entity.User;
@@ -36,6 +37,11 @@ public class AdminDoctorVerificationController {
     @GetMapping("/hospitals")
     public List<AdminBusinessOptionResponse> getAvailableHospitals() {
         return doctorAccountService.listAvailableHospitals();
+    }
+
+    @PostMapping("/hospitals")
+    public AdminBusinessOptionResponse connectHospital(@Valid @RequestBody ConnectHospitalRequest request) {
+        return doctorAccountService.connectHospital(request);
     }
 
     @PostMapping("/accounts")

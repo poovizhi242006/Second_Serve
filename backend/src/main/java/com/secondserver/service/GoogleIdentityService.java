@@ -27,12 +27,7 @@ public class GoogleIdentityService {
     private String projectId;
 
     public String verifiedEmail(String idToken) {
-        FirebaseToken token;
-        try {
-            token = FirebaseAuth.getInstance(app()).verifyIdToken(idToken);
-        } catch (FirebaseAuthException | IllegalArgumentException exception) {
-            throw rejected();
-        }
+        FirebaseToken token = verify(idToken);
         Object firebaseClaim = token.getClaims().get("firebase");
         boolean viaGoogle = firebaseClaim instanceof Map<?, ?> claim &&
                 "google.com".equals(claim.get("sign_in_provider"));
@@ -40,6 +35,20 @@ public class GoogleIdentityService {
             throw rejected();
         }
         return token.getEmail().trim().toLowerCase();
+    }
+
+    /** True when the token's owner has confirmed this email address, whichever way they signed in. */
+    public boolean provesEmail(String idToken, String email) {
+        FirebaseToken token = verify(idToken);
+        return token.isEmailVerified() && email.equalsIgnoreCase(token.getEmail());
+    }
+
+    private FirebaseToken verify(String idToken) {
+        try {
+            return FirebaseAuth.getInstance(app()).verifyIdToken(idToken);
+        } catch (FirebaseAuthException | IllegalArgumentException exception) {
+            throw rejected();
+        }
     }
 
     private ResponseStatusException rejected() {

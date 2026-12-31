@@ -7,16 +7,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <script src="../../js/admin-prefs.js?v=3ecd8883"></script>
-  <link rel="stylesheet" href="../../css/variables.css?v=3ecd8883" />
-  <link rel="stylesheet" href="../../css/reset.css?v=3ecd8883" />
-  <link rel="stylesheet" href="../../css/components.css?v=3ecd8883" />
-  <link rel="stylesheet" href="../../css/dashboard.css?v=3ecd8883" />
-  <link rel="stylesheet" href="../../css/admin.css?v=3ecd8883" />
-  <link rel="stylesheet" href="../../css/admin-doctors.css?v=3ecd8883" />
-  <link rel="stylesheet" href="../../css/admin-polish.css?v=3ecd8883" />
-  <link rel="stylesheet" href="../../css/admin-shell.css?v=3ecd8883" />
-  <link rel="stylesheet" href="../../css/admin-dark.css?v=3ecd8883" />
+  <script src="../../js/admin-prefs.js?v=0ddd787c"></script>
+  <link rel="stylesheet" href="../../css/variables.css?v=0ddd787c" />
+  <link rel="stylesheet" href="../../css/reset.css?v=0ddd787c" />
+  <link rel="stylesheet" href="../../css/components.css?v=0ddd787c" />
+  <link rel="stylesheet" href="../../css/dashboard.css?v=0ddd787c" />
+  <link rel="stylesheet" href="../../css/admin.css?v=0ddd787c" />
+  <link rel="stylesheet" href="../../css/admin-doctors.css?v=0ddd787c" />
+  <link rel="stylesheet" href="../../css/admin-polish.css?v=0ddd787c" />
+  <link rel="stylesheet" href="../../css/admin-shell.css?v=0ddd787c" />
+  <link rel="stylesheet" href="../../css/admin-dark.css?v=0ddd787c" />
   <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
 </head>
 <body data-page="admin-doctors">
@@ -103,7 +103,7 @@
             <div class="admin-doctor-field"><label for="doctorAccountName">Doctor name</label><input id="doctorAccountName" class="form-control" type="text" maxlength="120" autocomplete="name" required /></div>
             <div class="admin-doctor-field"><label for="doctorAccountEmail">Doctor email</label><input id="doctorAccountEmail" class="form-control" type="email" maxlength="160" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="doctorAccountEmailHint" required /><small id="doctorAccountEmailHint">The doctor must use this same email to sign in.</small></div>
             <div class="admin-doctor-field"><label for="doctorAccountDepartment">Department</label><input id="doctorAccountDepartment" class="form-control" type="text" maxlength="120" placeholder="Cardiology" /></div>
-            <div class="admin-doctor-field"><label for="doctorAccountPassword">Temporary password</label><input id="doctorAccountPassword" class="form-control" type="password" minlength="8" maxlength="128" autocomplete="new-password" required /></div>
+            <div class="admin-doctor-field"><label for="doctorAccountPassword">Temporary password</label><input id="doctorAccountPassword" class="form-control" type="password" minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="doctorAccountPasswordHint" required /><small id="doctorAccountPasswordHint">Use at least 8 characters.</small></div>
             <div class="admin-doctor-field"><label for="doctorAccountBusinessId">Hospital</label><select id="doctorAccountBusinessId" class="form-control" aria-describedby="doctorAccountHospitalHint" required><option value="">Loading hospitals...</option></select><small id="doctorAccountHospitalHint">Choose the hospital that should manage this doctor and their appointments.</small></div>
           </div>
           <button type="submit" class="btn btn-lime" id="doctorAccountSubmit">Create doctor account</button>
@@ -122,12 +122,12 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="../../js/config.js?v=3ecd8883"></script>
-  <script src="../../js/ui.js?v=3ecd8883"></script>
-  <script src="../../js/api.js?v=3ecd8883"></script>
-  <script src="../../js/auth.js?v=3ecd8883"></script>
-  <script src="../../js/admin-ui.js?v=3ecd8883"></script>
-  <script src="../../js/admin-account.js?v=3ecd8883"></script>
-  <script src="../../js/admin-dashboard.js?v=3ecd8883"></script>
+  <script src="../../js/config.js?v=0ddd787c"></script>
+  <script src="../../js/ui.js?v=0ddd787c"></script>
+  <script src="../../js/api.js?v=0ddd787c"></script>
+  <script src="../../js/auth.js?v=0ddd787c"></script>
+  <script src="../../js/admin-ui.js?v=0ddd787c"></script>
+  <script src="../../js/admin-account.js?v=0ddd787c"></script>
+  <script src="../../js/admin-dashboard.js?v=0ddd787c"></script>
 </body>
 </html>

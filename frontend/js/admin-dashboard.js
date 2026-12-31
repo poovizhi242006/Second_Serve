@@ -813,6 +813,28 @@ function isAdminSessionError(error) {
   return error.status === 401 || error.status === 403;
 }
 
+let siteHospitals = [];
+
+function verifiedSiteHospitals(db) {
+  return db.businesses
+    .filter((business) => business.verified && business.status === 'VERIFIED' && !business.deleted)
+    .map((business) => {
+      const owner = db.users.find((user) => user.role === 'BUSINESS' &&
+        (user.id === business.ownerUserId || user.id === business.ownerId || user.businessId === business.id));
+      if (!owner?.email || owner.status === 'SUSPENDED') return null;
+      return {
+        email: owner.email.trim().toLowerCase(),
+        businessName: business.name || owner.fullName || owner.email,
+        fullName: owner.fullName || '',
+        phone: owner.phone || '',
+        category: business.category || '',
+        city: business.city || '',
+        licenseNumber: business.licenseNumber || ''
+      };
+    })
+    .filter(Boolean);
+}
+
 async function loadAdminDoctorAccounts() {
   const body = document.getElementById('adminDoctorAccountsBody');
   const form = document.getElementById('doctorAccountForm');
@@ -834,7 +856,12 @@ async function loadAdminDoctorAccounts() {
     businessSelect.disabled = true;
     businessSelect.innerHTML = '<option value="">Loading hospitals...</option>';
     try {
-      const hospitals = await BackendApi.request('/admin/doctor-verifications/hospitals');
+      const connected = await BackendApi.request('/admin/doctor-verifications/hospitals');
+      // Verified hospitals that have not signed in to the server yet are connected when one is chosen.
+      const known = new Set(connected.map((hospital) => String(hospital.email || '').toLowerCase()));
+      siteHospitals = verifiedSiteHospitals(await MockBackend.syncNow()).filter((hospital) => !known.has(hospital.email));
+      const hospitals = [...connected, ...siteHospitals.map((hospital, index) => ({ ...hospital, id: `site-${index}` }))]
+        .sort((a, b) => String(a.businessName).localeCompare(String(b.businessName)));
       businessSelect.innerHTML = hospitals.length
         ? '<option value="">Select a hospital</option>' + hospitals.map((hospital) => `
             <option value="${UI.escapeHtml(String(hospital.id))}">${UI.escapeHtml(hospital.businessName || hospital.email)} — ${UI.escapeHtml(hospital.email)}</option>
@@ -845,7 +872,7 @@ async function loadAdminDoctorAccounts() {
       if (businessHint) {
         businessHint.textContent = hospitals.length
           ? 'Choose the hospital that should manage this doctor and their appointments.'
-          : 'No eligible hospital accounts are connected to the secure server yet. Have the hospital sign in first and check its subscription capacity.';
+          : 'There are no verified hospitals yet. Verify a hospital first, then create its doctors here.';
       }
     } catch (error) {
       businessSelect.innerHTML = '<option value="">Hospital list unavailable</option>';
@@ -1030,18 +1057,24 @@ async function loadAdminDoctorAccounts() {
       submit.disabled = true;
       submit.textContent = 'Creating account...';
       try {
+        let businessId = Number(businessSelect.value);
+        if (businessSelect.value.startsWith('site-')) {
+          const hospital = siteHospitals[Number(businessSelect.value.slice(5))];
+          businessId = (await BackendApi.request('/admin/doctor-verifications/hospitals', { method: 'POST', body: hospital })).id;
+        }
         await BackendApi.request('/admin/doctor-verifications/accounts', {
           method: 'POST',
           body: {
             fullName: document.getElementById('doctorAccountName').value.trim(),
             email: document.getElementById('doctorAccountEmail').value.trim().toLowerCase(),
             department: document.getElementById('doctorAccountDepartment').value.trim(),
-            businessId: Number(businessSelect.value),
+            businessId,
             temporaryPassword: document.getElementById('doctorAccountPassword').value
           }
         });
         form.reset();
         UI.showToast('Doctor account created. Share the temporary password securely.');
+        await loadHospitalOptions();
         await renderDoctorAccounts();
       } catch (error) {
         const message = isAdminSessionError(error)

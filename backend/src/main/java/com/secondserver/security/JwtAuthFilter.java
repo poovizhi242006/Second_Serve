@@ -1,5 +1,7 @@
 package com.secondserver.security;
 
+import com.secondserver.entity.Role;
+import com.secondserver.repository.UserRepository;
 import com.secondserver.service.AdminAccountService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -22,6 +24,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final AdminAccountService adminAccountService;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -38,6 +41,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 String sessionId = claims.get("sid", String.class);
                 // Admin access also needs a sign-in that has not been ended from the account page.
                 if ("ADMIN".equals(role) && !adminAccountService.isSessionOpen(sessionId)) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+                // A doctor removed from the administrator's list loses access at once, not when the token expires.
+                if ("DOCTOR".equals(role) && !userRepository.existsByEmailAndRoleAndActiveTrue(email, Role.DOCTOR)) {
                     filterChain.doFilter(request, response);
                     return;
                 }

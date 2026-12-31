@@ -23,6 +23,12 @@ public class DoctorController {
         return doctorPortalService.getDoctorAppointments(authentication.getName());
     }
 
+    /** Answers only for a doctor who is still on the administrator's list; anyone else is refused by the security rules. */
+    @GetMapping("/access")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void checkAccess() {
+    }
+
     @PostMapping("/change-password")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void changePassword(Authentication authentication, @Valid @RequestBody ChangePasswordRequest request) {

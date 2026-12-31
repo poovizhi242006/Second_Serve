@@ -43,8 +43,9 @@ public class AuthService {
             throw new IllegalArgumentException("Administrator and doctor accounts must be provisioned through their secure access flows.");
         }
         String email = request.getEmail().trim().toLowerCase();
-        if (userRepository.existsByEmail(email)) {
-            throw new IllegalArgumentException("Email is already registered.");
+        User existing = userRepository.findByEmail(email).orElse(null);
+        if (existing != null) {
+            return claimConnectedHospital(existing, request);
         }
 
         User user = User.builder()
@@ -82,13 +83,32 @@ public class AuthService {
         return openSession(user, client);
     }
 
-    /** Google proves the email; the account, its role and its access rules still come from our records. */
+    /**
+     * A hospital connected by the administrator has no password until its owner first signs in.
+     * Only someone who has proved they own the email may set it.
+     */
+    private AuthResponse claimConnectedHospital(User hospital, RegisterRequest request) {
+        boolean waiting = hospital.getRole() == Role.BUSINESS && hospital.isActive() && hospital.getPasswordHash() == null;
+        if (!waiting || request.getRole() != Role.BUSINESS || request.getIdToken() == null || request.getIdToken().isBlank()) {
+            throw new IllegalArgumentException("Email is already registered.");
+        }
+        if (!googleIdentityService.provesEmail(request.getIdToken(), hospital.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Confirm your email address first.");
+        }
+        hospital.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        return openSession(userRepository.save(hospital), null);
+    }
+
+    /** Google sign-in is only for patients. Every other account must use its own password. */
     public AuthResponse loginWithGoogle(String idToken, ClientDevice client) {
         String email = googleIdentityService.verifiedEmail(idToken);
-        User user = userRepository.findByEmail(email)
-                .filter(User::isActive)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "No active SecondServe account uses " + email + ". Create the account first, or choose the Google account for your registered email."));
+        User user = userRepository.findByEmail(email).orElse(null);
+        if (user != null && user.getRole() != Role.CUSTOMER) {
+            throw new IllegalArgumentException("Google sign-in is only for patients. Use your email and password.");
+        }
+        if (user == null || !user.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No active SecondServe account uses " + email + ".");
+        }
         return openSession(user, client);
     }
 

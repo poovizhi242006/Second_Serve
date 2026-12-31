@@ -2,6 +2,7 @@ package com.secondserver.service;
 
 import com.secondserver.config.DemoMode;
 import com.secondserver.dto.AdminBusinessOptionResponse;
+import com.secondserver.dto.ConnectHospitalRequest;
 import com.secondserver.dto.ChangePasswordRequest;
 import com.secondserver.dto.DoctorAccountRequest;
 import com.secondserver.dto.DoctorAccountResponse;
@@ -44,6 +45,36 @@ public class AdminDoctorAccountService {
                         .email(business.getEmail())
                         .build())
                 .toList();
+    }
+
+    /** Adds a hospital that is verified on the site but has not signed in to this server yet. */
+    @Transactional
+    public AdminBusinessOptionResponse connectHospital(ConnectHospitalRequest request) {
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        User hospital = userRepository.findByEmail(email).orElse(null);
+        if (hospital == null) {
+            hospital = userRepository.save(User.builder()
+                    .fullName(request.getFullName())
+                    .email(email)
+                    .role(Role.BUSINESS)
+                    .phone(request.getPhone())
+                    .businessName(request.getBusinessName().trim())
+                    .category(request.getCategory())
+                    .city(request.getCity())
+                    .licenseNumber(request.getLicenseNumber())
+                    .verified(false)
+                    .active(true)
+                    .subscriptionStatus("INACTIVE")
+                    .subscriptionDoctorSeats(0)
+                    .build());
+        } else if (hospital.getRole() != Role.BUSINESS || !hospital.isActive()) {
+            throw new IllegalArgumentException("This hospital's email belongs to another account or is inactive.");
+        }
+        return AdminBusinessOptionResponse.builder()
+                .id(hospital.getId())
+                .businessName(hospital.getBusinessName())
+                .email(hospital.getEmail())
+                .build();
     }
 
     @Transactional
