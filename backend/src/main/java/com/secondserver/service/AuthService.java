@@ -15,8 +15,10 @@ import com.secondserver.security.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -33,6 +35,7 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final DoctorInvitationRepository invitationRepository;
     private final DemoMode demoMode;
+    private final GoogleIdentityService googleIdentityService;
 
     public AuthResponse register(RegisterRequest request) {
         if (request.getRole() == Role.ADMIN || request.getRole() == Role.DOCTOR) {
@@ -74,6 +77,20 @@ public class AuthService {
             throw new BadCredentialsException("Invalid email or password.");
         }
 
+        return openSession(user);
+    }
+
+    /** Google proves the email; the account, its role and its access rules still come from our records. */
+    public AuthResponse loginWithGoogle(String idToken) {
+        String email = googleIdentityService.verifiedEmail(idToken);
+        User user = userRepository.findByEmail(email)
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "No active SecondServe account uses " + email + ". Create the account first, or choose the Google account for your registered email."));
+        return openSession(user);
+    }
+
+    private AuthResponse openSession(User user) {
         if (user.getRole() == Role.DOCTOR) {
             User business = user.getBusinessId() == null
                     ? null

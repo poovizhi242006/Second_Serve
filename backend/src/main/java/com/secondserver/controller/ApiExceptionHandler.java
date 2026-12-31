@@ -1,6 +1,11 @@
 package com.secondserver.controller;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -36,6 +41,25 @@ public class ApiExceptionHandler {
         FieldError error = exception.getBindingResult().getFieldErrors().stream().findFirst().orElse(null);
         String message = error == null ? "The request is invalid." : error.getDefaultMessage();
         return ResponseEntity.badRequest().body(Map.of("message", message));
+    }
+
+    @ExceptionHandler({HandlerMethodValidationException.class, HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<Map<String, String>> handleMalformedRequest() {
+        return ResponseEntity.badRequest().body(Map.of("message", "The request contains missing or invalid values."));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException exception) {
+        String reason = exception.getReason();
+        return ResponseEntity.status(exception.getStatusCode())
+                .body(Map.of("message", reason == null ? "The request could not be completed." : reason));
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, String>> handleConcurrentUpdate() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", "This record was just changed by someone else. Refresh and try again."));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

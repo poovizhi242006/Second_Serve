@@ -28,6 +28,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   refreshPage(db);
   bindOfferConfirmationDialog(user);
 
+  // Pass on this customer's timed-out offers so slots never stay held.
+  const sweepOffers = () => SlotRecovery.sweep((offer) => offer.customerId === user.id);
+  sweepOffers();
+  window.setInterval(sweepOffers, 15000);
+
   // Live cross-tab sync (same browser)
   window.addEventListener('storage', (e) => {
     if (e.key === APP_CONFIG.STORAGE_KEYS.DB_STATE && e.newValue) {
@@ -240,6 +245,7 @@ function renderBookingConfirmations(db, user) {
   const list = document.getElementById('customerConfirmationList');
   if (!panel || !list) return;
 
+  const shownBookings = new Set();
   const confirmations = db.notifications
     .filter((notification) =>
       notification.userId === user.id &&
@@ -248,6 +254,13 @@ function renderBookingConfirmations(db, user) {
     )
     .slice()
     .reverse()
+    .filter((notification) => {
+      if (notification.relatedBookingId == null) return true;
+      if (shownBookings.has(notification.relatedBookingId)) return false;
+      shownBookings.add(notification.relatedBookingId);
+      const booking = db.bookings.find((item) => item.id === notification.relatedBookingId);
+      return booking?.status === 'CONFIRMED' || booking?.status === 'PENDING_CONFIRMATION';
+    })
     .slice(0, 3);
 
   panel.hidden = confirmations.length === 0;
@@ -483,7 +496,7 @@ async function acceptRecoveryOffer(db, user, offerId) {
 
   // Enforce 15-minute acceptance window
   if (new Date() > new Date(offer.expiresAt)) {
-    offer.status = 'EXPIRED';
+    SlotRecovery.expireStale(db, (item) => item.id === offer.id);
     MockBackend.save(db);
     UI.showToast('This 15-minute priority offer has expired.', 'error');
     renderCustomerDashboard(db, user);
@@ -515,7 +528,7 @@ async function acceptRecoveryOffer(db, user, offerId) {
     status: 'PENDING_CONFIRMATION',
     recovered: true,
     recoveryOfferId: offer.id,
-    createdAt: new Date().toISOString().split('T')[0]
+    createdAt: new Date().toISOString()
   });
 
   const biz = db.businesses.find((b) => b.id === offer.businessId);
@@ -558,13 +571,13 @@ async function acceptRecoveryOffer(db, user, offerId) {
           slot_time: `${slot.startTime} - ${slot.endTime}`
         }
       );
-      UI.showToast(`Slot confirmed & confirmation email sent to ${doctorUser.fullName}!`);
+      UI.showToast(`Slot accepted. ${doctorUser.fullName} was emailed to confirm your appointment.`);
     } catch (err) {
       console.warn('EmailJS notification error:', err);
-      UI.showToast('Slot confirmed! (Email notification queued)');
+      UI.showToast('Slot accepted. It is awaiting provider confirmation.');
     }
   } else {
-    UI.showToast('Slot recovered and confirmed! Added to your bookings.');
+    UI.showToast('Slot accepted and added to your bookings. It is awaiting provider confirmation.');
   }
 
   renderCustomerDashboard(db, user);
@@ -580,32 +593,10 @@ function declineAndCascadeOffer(db, user, offerId) {
 
   const slot = db.slots.find((s) => s.id === offer.slotId);
 
-  const nextCandidates = db.waitlist
-    .filter(
-      (w) =>
-        w.businessId === offer.businessId &&
-        w.serviceId === offer.serviceId &&
-        w.status === 'WAITING'
-    )
-    .sort((a, b) => b.priorityScore - a.priorityScore);
-
-  if (nextCandidates.length > 0 && slot) {
-    const nextMatch = nextCandidates[0];
-    nextMatch.status = 'OFFERED';
-    db.offers.push({
-      id: Date.now(),
-      slotId: slot.id,
-      waitlistId: nextMatch.id,
-      customerId: nextMatch.customerId,
-      businessId: slot.businessId,
-      serviceId: slot.serviceId,
-      status: 'PENDING',
-      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString()
-    });
-    UI.showToast('Offer declined. Matching engine automatically passed slot to next customer in queue.');
-  } else if (slot) {
-    slot.status = 'OPEN';
-    UI.showToast('Offer declined. No further waitlist members—slot reopened publicly.');
+  if (slot) {
+    UI.showToast(SlotRecovery.dispatch(db, slot, user.id)
+      ? 'Offer declined. Matching engine automatically passed slot to next customer in queue.'
+      : 'Offer declined. No further waitlist members—slot reopened publicly.');
   }
 
   MockBackend.save(db);
@@ -777,6 +768,7 @@ function drawExploreDirectory(db, user, businesses) {
         (slot) =>
           businessIds.has(slot.businessId) &&
           slot.status === 'OPEN' &&
+          SlotRecovery.isUpcoming(slot) &&
           activeServiceIds.has(slot.serviceId) &&
           !(db.bookings || []).some(
             (booking) =>
@@ -864,7 +856,7 @@ function drawExploreDirectory(db, user, businesses) {
       const latestDb = MockBackend.init();
       const slotId = Number(btn.dataset.bookSlot);
       const slot = latestDb.slots.find((s) => s.id === slotId && s.status === 'OPEN');
-      if (!slot) {
+      if (!slot || !SlotRecovery.isUpcoming(slot)) {
         UI.showToast('Slot is no longer open.', 'error');
         return;
       }
@@ -921,7 +913,7 @@ function drawExploreDirectory(db, user, businesses) {
         renderExplorePage(latestDb, user);
         return;
       }
-      const today = new Date().toISOString().split('T')[0];
+      const today = UI.todayKey();
 
       const alreadyQueued = latestDb.waitlist.some(
         (w) => w.customerId === user.id && w.businessId === businessId && w.serviceId === serviceId && w.status === 'WAITING'
@@ -994,14 +986,14 @@ function renderBookingsPage(db, user) {
       const biz = db.businesses.find((x) => x.id === b.businessId);
       const srv = db.services.find((s) => s.id === b.serviceId);
       const payment = b.payment;
-      const isCompletedAppointment = b.status === 'CONFIRMED' && slot && slot.slotDate < new Date().toISOString().slice(0, 10);
+      const isCompletedAppointment = b.status === 'CONFIRMED' && slot && slot.slotDate < UI.todayKey();
       const existingFeedback = (db.patientFeedback || []).find((review) =>
         review.bookingId === b.id && review.customerId === user.id
       );
       const paymentLabel = payment?.refundStatus === 'REQUESTED'
         ? 'REFUND REQUESTED'
         : payment?.status === 'CUSTOMER_CONFIRMED'
-          ? 'PAID · AWAITING VERIFICATION'
+          ? payment.verified ? 'PAID · VERIFIED' : 'PAID · AWAITING VERIFICATION'
           : b.status === 'PENDING_CONFIRMATION'
             ? 'AVAILABLE AFTER PROVIDER CONFIRMATION'
             : b.status === 'CANCELLED' || b.status === 'DECLINED'
@@ -1049,7 +1041,11 @@ function renderBookingsPage(db, user) {
       const latestDb = MockBackend.init();
       const bookingId = Number(btn.dataset.customerCancel);
       const booking = latestDb.bookings.find((b) => b.id === bookingId && b.customerId === user.id);
-      if (!booking) return;
+      if (!booking || !['CONFIRMED', 'PENDING_CONFIRMATION'].includes(booking.status)) {
+        UI.showToast('This booking can no longer be cancelled.', 'error');
+        renderBookingsPage(latestDb, user);
+        return;
+      }
 
       booking.status = 'CANCELLED';
       let slotUpdateMessage = 'Your appointment was cancelled.';
@@ -1062,29 +1058,9 @@ function renderBookingsPage(db, user) {
       const slot = latestDb.slots.find((s) => s.id === booking.slotId);
       if (slot) {
         slot.wasCancelled = true;
-        const candidates = latestDb.waitlist
-          .filter((w) => w.businessId === slot.businessId && w.serviceId === slot.serviceId && w.status === 'WAITING')
-          .sort((a, b) => b.priorityScore - a.priorityScore);
-
-        if (candidates.length > 0) {
-          const match = candidates[0];
-          match.status = 'OFFERED';
-          slot.status = 'RECOVERING';
-          latestDb.offers.push({
-            id: Date.now(),
-            slotId: slot.id,
-            waitlistId: match.id,
-            customerId: match.customerId,
-            businessId: slot.businessId,
-            serviceId: slot.serviceId,
-            status: 'PENDING',
-            expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString()
-          });
-          slotUpdateMessage = 'SecondServe offered your slot to the waiting list.';
-        } else {
-          slot.status = 'OPEN';
-          slotUpdateMessage = 'Your slot was returned to open availability.';
-        }
+        slotUpdateMessage = SlotRecovery.dispatch(latestDb, slot, user.id)
+          ? 'SecondServe offered your slot to the waiting list.'
+          : 'Your slot was returned to open availability.';
       }
 
       MockBackend.save(latestDb);
@@ -1336,9 +1312,12 @@ function renderCustomerProfilePage(db, user) {
   const form = document.getElementById('customerProfileForm');
 
   if (form) {
-    document.getElementById('custFullName').value = user.fullName;
-    document.getElementById('custEmail').value = user.email;
-    document.getElementById('custPhone').value = user.phone || '';
+    // Do not overwrite what the customer is typing when a live update arrives.
+    if (!form.contains(document.activeElement)) {
+      document.getElementById('custFullName').value = user.fullName;
+      document.getElementById('custEmail').value = user.email;
+      document.getElementById('custPhone').value = user.phone || '';
+    }
 
     if (!form.dataset.bound) {
       form.dataset.bound = 'true';

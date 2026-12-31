@@ -3,7 +3,7 @@
    ========================================================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
-  const portalRole = document.body.dataset.portalRole || null;
+  const isLoginPage = Boolean(document.getElementById('loginForm'));
   const authErrorBox = document.getElementById('authErrorBox');
   const showAuthError = (message) => {
     if (authErrorBox) {
@@ -11,100 +11,74 @@ document.addEventListener('DOMContentLoaded', () => {
       authErrorBox.hidden = false;
       return;
     }
-    if (window.UI?.showToast) UI.showToast(message, 'error');
+    if (typeof UI !== 'undefined') UI.showToast(message, 'error');
     else alert(message);
   };
-  if (window.MockBackend?.init) {
+  if (typeof MockBackend !== 'undefined') {
     MockBackend.init();
   }
-  const adminSetupPrompt = document.getElementById('adminSetupPrompt');
-  if (adminSetupPrompt && typeof Auth.isAdminSetupAvailable === 'function') {
-    adminSetupPrompt.hidden = !Auth.isAdminSetupAvailable();
-    MockBackend.syncNow().then(() => {
-      adminSetupPrompt.hidden = !Auth.isAdminSetupAvailable();
-    });
-  }
+  // 1. Google. The login page works out the account; the register page has already chosen "patient".
+  const googleBtn = document.getElementById('googleRealLoginBtn');
+  const newPatientModal = document.getElementById('googleRoleModal');
+  const showNewPatientModal = (open) => {
+    newPatientModal.style.display = open ? 'flex' : 'none';
+    newPatientModal.setAttribute('aria-hidden', String(!open));
+    if (open) document.getElementById('confirmGoogleRoleBtn').focus();
+  };
 
-  // 1. Real-Time Firebase Google Sign-In Handler
-  let selectedGoogleRole = portalRole === 'BUSINESS' ? 'BUSINESS' : 'CUSTOMER';
-  const googleRealBtn = document.getElementById('googleRealLoginBtn');
+  if (googleBtn) {
+    googleBtn.addEventListener('click', async () => {
+      if (authErrorBox) authErrorBox.hidden = true;
+      googleBtn.disabled = true;
+      const originalHtml = googleBtn.innerHTML;
+      googleBtn.textContent = 'Connecting to Google...';
 
-  if (googleRealBtn) {
-    googleRealBtn.addEventListener('click', async () => {
-      googleRealBtn.disabled = true;
-      const originalHtml = googleRealBtn.innerHTML;
-      googleRealBtn.textContent = 'Connecting to Google...';
-
-      const res = await Auth.loginWithFirebaseGoogle(null, '', portalRole);
-
-      googleRealBtn.disabled = false;
-      googleRealBtn.innerHTML = originalHtml;
-
-      if (res.needsRole) {
-        const modal = document.getElementById('googleRoleModal');
-        const emailLabel = document.getElementById('googleWelcomeEmail');
-        if (emailLabel) {
-          emailLabel.textContent = `Signed in as ${res.profile.email}. Complete your ${portalRole.toLowerCase()} profile.`;
-        }
-        const roleOptions = document.getElementById('googleRoleOptions');
-        if (roleOptions) roleOptions.hidden = Boolean(portalRole);
-        const bizField = document.getElementById('googleBizField');
-        const bizNameInput = document.getElementById('googleBizNameInput');
-        if (bizField) bizField.style.display = selectedGoogleRole === 'BUSINESS' ? 'block' : 'none';
-        if (bizNameInput) bizNameInput.required = selectedGoogleRole === 'BUSINESS';
-        if (modal) {
-          modal.style.display = 'flex';
-          modal.setAttribute('aria-hidden', 'false');
-        }
-        return;
+      let res;
+      if (isLoginPage) {
+        res = await Auth.signInWithGoogle();
+      } else {
+        res = await Auth.loginWithFirebaseGoogle(null, '', 'CUSTOMER');
+        if (res.needsRole) res = await Auth.loginWithFirebaseGoogle('CUSTOMER', '', 'CUSTOMER');
       }
 
+      googleBtn.disabled = false;
+      googleBtn.innerHTML = originalHtml;
+
+      if (res.needsRole) {
+        document.getElementById('googleWelcomeEmail').textContent =
+          `We found no account for ${res.profile.email}. Create a patient account with it?`;
+        showNewPatientModal(true);
+        return;
+      }
       if (!res.ok) {
         showAuthError(res.message);
         return;
       }
-
-      if (window.UI?.showToast) UI.showToast(`Welcome, ${res.user.fullName}!`);
       window.location.href = res.redirectUrl;
     });
   }
 
-  // First-Time Google Role Selection Modal
-  document.querySelectorAll('[data-google-role]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectedGoogleRole = btn.dataset.googleRole;
-      document.querySelectorAll('[data-google-role]').forEach((b) => {
-        const active = b.dataset.googleRole === selectedGoogleRole;
-        b.style.border = active ? '2px solid #C94A70' : '1px solid #E6D8DF';
-        b.style.background = active ? '#FFF5F8' : '#fff';
-      });
-      const bizField = document.getElementById('googleBizField');
-      if (bizField) bizField.style.display = selectedGoogleRole === 'BUSINESS' ? 'block' : 'none';
-      const bizNameInput = document.getElementById('googleBizNameInput');
-      if (bizNameInput) bizNameInput.required = selectedGoogleRole === 'BUSINESS';
+  if (newPatientModal) {
+    const confirmBtn = document.getElementById('confirmGoogleRoleBtn');
+    const cancel = () => {
+      showNewPatientModal(false);
+      FirebaseBridge.auth.signOut().catch(() => {});
+      googleBtn.focus();
+    };
+    document.getElementById('cancelGoogleBtn').addEventListener('click', cancel);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && newPatientModal.style.display === 'flex') cancel();
     });
-  });
-
-  const confirmGoogleBtn = document.getElementById('confirmGoogleRoleBtn');
-  if (confirmGoogleBtn) {
-    confirmGoogleBtn.addEventListener('click', async () => {
-      const bizName = document.getElementById('googleBizNameInput')?.value || '';
-      if (selectedGoogleRole === 'BUSINESS' && !bizName.trim()) {
-        showAuthError('Enter your clinic or studio name to continue.');
-        return;
-      }
-      const defaultButtonText = confirmGoogleBtn.textContent;
-      confirmGoogleBtn.disabled = true;
-      confirmGoogleBtn.textContent = 'Setting up portal...';
-
-      const res = await Auth.loginWithFirebaseGoogle(selectedGoogleRole, bizName, portalRole);
+    confirmBtn.addEventListener('click', async () => {
+      confirmBtn.disabled = true;
+      const res = await Auth.loginWithFirebaseGoogle('CUSTOMER', '', 'CUSTOMER');
       if (res.ok) {
         window.location.href = res.redirectUrl;
-      } else {
-        confirmGoogleBtn.disabled = false;
-        confirmGoogleBtn.textContent = defaultButtonText;
-        showAuthError(res.message || 'Google setup failed.');
+        return;
       }
+      confirmBtn.disabled = false;
+      showNewPatientModal(false);
+      showAuthError(res.message || 'The account could not be created.');
     });
   }
 
@@ -115,24 +89,40 @@ document.addEventListener('DOMContentLoaded', () => {
     toggleBtn.addEventListener('click', () => {
       const isHidden = passInput.type === 'password';
       passInput.type = isHidden ? 'text' : 'password';
-      toggleBtn.textContent = isHidden ? 'HIDE' : 'SHOW';
+      toggleBtn.textContent = isHidden ? 'Hide' : 'Show';
+    });
+  }
+
+  const forgotLink = document.getElementById('forgotPassLink');
+  if (forgotLink) {
+    forgotLink.addEventListener('click', async (event) => {
+      event.preventDefault();
+      const email = document.getElementById('loginEmail')?.value.trim() || '';
+      if (!email.includes('@')) {
+        showAuthError('Enter your email address first, then choose “Forgot password?” again.');
+        return;
+      }
+      if (typeof FirebaseBridge === 'undefined' || !FirebaseBridge.init() || !FirebaseBridge.auth) {
+        showAuthError('Password reset is not available right now. Please try again later.');
+        return;
+      }
+      try {
+        await FirebaseBridge.auth.sendPasswordResetEmail(email);
+      } catch (error) {
+        if (error.code !== 'auth/user-not-found') {
+          showAuthError(error.message || 'The reset email could not be sent.');
+          return;
+        }
+      }
+      // Staff passwords live on the secure server, which has no reset email.
+      showAuthError(`If the password for ${email} can be reset by email, a link is on its way. If nothing arrives, contact your administrator.`);
     });
   }
 
   // 3. Login Form Handler
   const loginForm = document.getElementById('loginForm');
   if (loginForm) {
-    const loginEmail = document.getElementById('loginEmail');
     const loginSubmitButton = document.getElementById('loginSubmitBtn');
-    if (portalRole === 'BUSINESS' && loginEmail && loginSubmitButton) {
-      loginEmail.addEventListener('input', () => {
-        loginSubmitButton.textContent =
-          loginEmail.value.trim().toLowerCase() === APP_CONFIG.ADMIN_EMAIL.toLowerCase()
-            ? 'Open Admin Portal'
-            : 'Continue to Portal';
-      });
-    }
-
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submitBtn = loginSubmitButton;
@@ -147,15 +137,13 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       try {
-        const res = portalRole === 'BUSINESS'
-          ? await Auth.loginProvider(email, password)
-          : await Auth.login(email, password, portalRole);
+        const res = await Auth.signIn(email, password);
         if (!res.ok) {
           showAuthError(res.message || 'Sign in failed. Please check your details and try again.');
           return;
         }
 
-        if (window.UI?.showToast) UI.showToast(`Welcome back, ${res.user.fullName}!`);
+        if (typeof UI !== 'undefined') UI.showToast(`Welcome back, ${res.user.fullName}!`);
         window.location.href = res.redirectUrl;
       } catch (error) {
         showAuthError(error.message || 'Sign in failed. Please try again.');
@@ -186,7 +174,6 @@ document.addEventListener('DOMContentLoaded', () => {
       : (roleInput?.value || 'BUSINESS');
     let isSubmitting = false;
     const roleSelector = registerForm.querySelector('.role-selector');
-    const registerLoginLink = document.getElementById('registerLoginLink');
     if (roleSelector && urlRole) roleSelector.hidden = true;
 
     function showRegError(msg) {
@@ -208,9 +195,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const businessNameField = document.getElementById('registerBusinessName');
       if (businessNameField) businessNameField.required = selectedRole === 'BUSINESS';
-      if (registerLoginLink) {
-        registerLoginLink.href = selectedRole === 'BUSINESS' ? 'business-login.html' : 'login.html';
-      }
+      const googleBlock = document.getElementById('registerGoogle');
+      if (googleBlock) googleBlock.hidden = selectedRole === 'BUSINESS';
     }
 
     roleButtons.forEach((btn) => {
@@ -237,7 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return showRegError('Please enter your Studio / Clinic Name.');
       }
       if (!email || !email.includes('@')) return showRegError('Please enter a valid Email Address.');
-      if (password.length < 6) return showRegError('Password must be at least 6 characters.');
+      if (password.length < 8) return showRegError('Password must be at least 8 characters.');
 
       isSubmitting = true;
       if (submitBtn) {
@@ -251,8 +237,11 @@ document.addEventListener('DOMContentLoaded', () => {
         businessName,
         email,
         password,
-        phone: '+91 98400 00000'
-      });
+        phone: ''
+      }).catch((error) => ({
+        ok: false,
+        message: error.message || 'The account could not be created. Please try again.'
+      }));
 
       if (!res.ok) {
         isSubmitting = false;
@@ -263,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return showRegError(res.message);
       }
 
-      if (window.UI?.showToast) UI.showToast('Account created! Redirecting to your portal...');
+      if (typeof UI !== 'undefined') UI.showToast('Account created! Redirecting to your portal...');
       window.location.href = res.redirectUrl;
     }
 

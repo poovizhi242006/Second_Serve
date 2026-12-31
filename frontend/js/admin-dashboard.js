@@ -111,7 +111,7 @@ function renderAdminSubscriptions(db) {
 
     const businesses = db.businesses.filter((business) => !business.deleted);
     const subscribed = businesses.filter((business) =>
-      business.subscriptionStatus === 'ACTIVE' || ['PRO', 'ENTERPRISE'].includes(business.subscriptionPlan)
+      business.subscriptionStatus === 'ACTIVE'
     );
     const growthCount = businesses.filter((business) =>
       business.subscriptionStatus === 'ACTIVE' && business.subscriptionPlan === 'PRO'
@@ -675,7 +675,7 @@ function bindAdminDashboardControls() {
   }
 
   const expenseDate = document.getElementById('expenseDate');
-  if (expenseDate && !expenseDate.value) expenseDate.value = new Date().toISOString().slice(0, 10);
+  if (expenseDate && !expenseDate.value) expenseDate.value = UI.todayKey();
   const form = document.getElementById('adminExpenseForm');
   if (!form || form.dataset.bound) return;
   form.dataset.bound = 'true';
@@ -701,7 +701,7 @@ function bindAdminDashboardControls() {
     });
     MockBackend.save(latestDb);
     form.reset();
-    document.getElementById('expenseDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('expenseDate').value = UI.todayKey();
     UI.showToast('Operating cost added to the platform ledger.');
     renderActiveAdminFinance(latestDb);
   });
@@ -741,13 +741,14 @@ function renderExpenseList(db) {
    2. BUSINESS VERIFICATION & ACCOUNT MANAGEMENT
    ========================================================================== */
 let doctorVerificationQueueLoading = false;
+// Shared by every queue refresh: the dialog buttons are bound once but rows are rebuilt each time.
+let selectedDoctor = null;
 
 async function loadDoctorVerificationQueue({ notifyError = true } = {}) {
   const body = document.getElementById('adminDoctorVerificationBody');
   if (!body || doctorVerificationQueueLoading) return;
   doctorVerificationQueueLoading = true;
   const dialog = document.getElementById('doctorVerificationDialog');
-  let selectedDoctor = null;
 
   function closeDoctorDialog() {
     if (dialog && dialog.open) dialog.close();
@@ -923,6 +924,11 @@ function renderAdminBusinesses(db) {
    3. PLATFORM-OWNED DOCTOR ACCOUNTS
    ========================================================================== */
 let adminDoctorAccountsLoading = false;
+let pendingDoctorDeleteId = null;
+
+function isAdminSessionError(error) {
+  return error.status === 401 || error.status === 403;
+}
 
 async function loadAdminDoctorAccounts() {
   const body = document.getElementById('adminDoctorAccountsBody');
@@ -934,7 +940,6 @@ async function loadAdminDoctorAccounts() {
   adminDoctorAccountsLoading = true;
   const adminUser = Auth.getCurrentUser('ADMIN');
   const createButton = document.getElementById('doctorAccountSubmit');
-  let pendingDoctorDeleteId = null;
 
   function showSessionRecovery(message = '') {
     recoveryForm.hidden = false;
@@ -964,7 +969,7 @@ async function loadAdminDoctorAccounts() {
       businessSelect.disabled = true;
       createButton.disabled = true;
       if (businessHint) businessHint.textContent = `Hospitals could not be loaded: ${error.message}`;
-      if (error.status === 403) {
+      if (isAdminSessionError(error)) {
         showSessionRecovery('Reconnect your secure admin access to load hospitals.');
       } else {
         UI.showToast(`Could not load hospitals: ${error.message}`, 'error');
@@ -1051,12 +1056,12 @@ async function loadAdminDoctorAccounts() {
         });
       });
     } catch (error) {
-      const message = error.status === 403
+      const message = isAdminSessionError(error)
         ? 'Your secure admin session is missing or expired. Sign out, sign in again, and retry. If it persists, deploy the latest backend.'
         : error.status === 404
           ? 'The doctor-account API is not available on the server yet. Deploy the latest backend and retry.'
         : `Doctor accounts could not be loaded: ${error.message}`;
-      if (error.status === 403) {
+      if (isAdminSessionError(error)) {
         showSessionRecovery(message);
       } else {
         body.innerHTML = `<tr><td colspan="6" class="empty-state">${UI.escapeHtml(message)}</td></tr>`;
@@ -1080,13 +1085,13 @@ async function loadAdminDoctorAccounts() {
         button.disabled = false;
         button.textContent = 'Delete';
       }
-      if (error.status === 403 && !afterReconnect) {
+      if (isAdminSessionError(error) && !afterReconnect) {
         pendingDoctorDeleteId = doctorId;
         showSessionRecovery('Reconnect your secure admin access to finish deleting this doctor account.');
         UI.showToast('Reconnect admin access to complete the pending deletion.', 'error');
         return;
       }
-      const message = error.status === 403
+      const message = isAdminSessionError(error)
         ? 'Admin access was renewed, but the configured server still rejects permanent deletion. Deploy the latest backend and retry.'
         : error.status === 404
           ? 'Permanent deletion is not available on the configured backend yet. Deploy the latest backend and retry.'
@@ -1173,12 +1178,12 @@ async function loadAdminDoctorAccounts() {
         UI.showToast('Doctor account created. Share the temporary password securely.');
         await renderDoctorAccounts();
       } catch (error) {
-        const message = error.status === 403
+        const message = isAdminSessionError(error)
           ? 'Your secure admin session is missing or expired. Sign out, sign in again, and retry. If it persists, deploy the latest backend.'
           : error.status === 404
             ? 'The doctor-account API is not available on the server yet. Deploy the latest backend and retry.'
           : `Could not create doctor account: ${error.message}`;
-        if (error.status === 403) showSessionRecovery(message);
+        if (isAdminSessionError(error)) showSessionRecovery(message);
         UI.showToast(message, 'error');
       } finally {
         submit.disabled = businessSelect.disabled || !Auth.getBackendToken('ADMIN');
@@ -1199,6 +1204,10 @@ function renderAdminUsers(db) {
   if (!tbody) return;
 
   const customers = db.users.filter((u) => u.role === 'CUSTOMER');
+  if (!customers.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No customers have registered yet.</td></tr>';
+    return;
+  }
   tbody.innerHTML = customers
     .map((c) => {
       const bookingCount = db.bookings.filter((b) => b.customerId === c.id).length;

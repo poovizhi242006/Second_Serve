@@ -15,6 +15,97 @@ const FIRESTORE_PROTECTED_COLLECTIONS = [
   'offers'
 ];
 
+const DB_COLLECTIONS = [
+  'users', 'businesses', 'services', 'slots', 'bookings', 'waitlist', 'offers', 'notifications',
+  'complaints', 'platformExpenses', 'subscriptionPayments', 'patientFeedback', 'supportTickets'
+];
+
+// Older or partial records may lack a collection; the portals expect every one to be a list.
+function normalizeDbState(state) {
+  DB_COLLECTIONS.forEach((collection) => {
+    if (!Array.isArray(state[collection])) state[collection] = [];
+  });
+  return state;
+}
+
+/* Single source of truth for offering a freed slot to the waiting list. */
+const SlotRecovery = {
+  OFFER_WINDOW_MS: 15 * 60 * 1000,
+
+  isUpcoming(slot) {
+    if (!slot || !slot.slotDate) return false;
+    return new Date(`${slot.slotDate}T${slot.startTime || '23:59'}`).getTime() > Date.now();
+  },
+
+  // Offers the slot to the best waiting customer, or reopens it. Mutates db; the caller saves.
+  dispatch(db, slot, excludeCustomerId = null) {
+    const alreadyAsked = new Set(db.offers
+      .filter((offer) => offer.slotId === slot.id && ['REJECTED', 'EXPIRED'].includes(offer.status))
+      .map((offer) => offer.customerId));
+    const candidate = !this.isUpcoming(slot) ? null : db.waitlist
+      .filter((entry) =>
+        entry.businessId === slot.businessId &&
+        entry.serviceId === slot.serviceId &&
+        entry.status === 'WAITING' &&
+        entry.customerId !== excludeCustomerId &&
+        !alreadyAsked.has(entry.customerId) &&
+        db.users.some((user) => user.id === entry.customerId && user.role === 'CUSTOMER'))
+      .sort((first, second) => (Number(second.priorityScore) || 0) - (Number(first.priorityScore) || 0))[0];
+    if (!candidate) {
+      slot.status = 'OPEN';
+      return null;
+    }
+
+    const offerId = Math.max(Date.now(), ...db.offers.map((offer) => (Number(offer.id) || 0) + 1));
+    const service = db.services.find((item) => item.id === slot.serviceId);
+    candidate.status = 'OFFERED';
+    slot.status = 'RECOVERING';
+    db.offers.push({
+      id: offerId,
+      slotId: slot.id,
+      waitlistId: candidate.id,
+      customerId: candidate.customerId,
+      businessId: slot.businessId,
+      serviceId: slot.serviceId,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + this.OFFER_WINDOW_MS).toISOString()
+    });
+    db.notifications.push({
+      id: offerId + 1,
+      userId: candidate.customerId,
+      type: 'SLOT_OFFER',
+      relatedOfferId: offerId,
+      message: `A slot opened for ${service?.name || 'your requested service'} on ${slot.slotDate} at ${slot.startTime}. You are the top match (${Number(candidate.priorityScore) || 0}%). Accept within 15 minutes.`,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+    return { candidate, user: db.users.find((user) => user.id === candidate.customerId) };
+  },
+
+  // Closes timed-out offers and passes each slot on. Returns true when db changed.
+  expireStale(db, matches = () => true) {
+    const stale = db.offers.filter((offer) =>
+      offer.status === 'PENDING' && Date.parse(offer.expiresAt || '') <= Date.now() && matches(offer));
+    stale.forEach((offer) => {
+      offer.status = 'EXPIRED';
+      const entry = db.waitlist.find((item) => item.id === offer.waitlistId);
+      if (entry && entry.status === 'OFFERED') entry.status = 'WAITING';
+      const slot = db.slots.find((item) => item.id === offer.slotId);
+      if (slot && slot.status === 'RECOVERING' &&
+          !db.offers.some((item) => item.slotId === slot.id && item.status === 'PENDING')) {
+        this.dispatch(db, slot);
+      }
+    });
+    return stale.length > 0;
+  },
+
+  sweep(matches) {
+    const db = MockBackend.init();
+    if (this.expireStale(db, matches)) MockBackend.save(db);
+  }
+};
+
 const BackendApi = {
   async request(path, options = {}) {
     const headers = {};
@@ -147,7 +238,7 @@ const FirebaseBridge = {
       }
     }
 
-    const cloudState = { ...cloudData };
+    const cloudState = normalizeDbState({ ...cloudData });
     const remoteResetAt = Date.parse(cloudState.resetAt || '');
     const localResetAt = Date.parse(localState?.resetAt || '');
     const explicitNewerReset = Number.isFinite(remoteResetAt) && remoteResetAt > (Number.isFinite(localResetAt) ? localResetAt : 0);
@@ -251,11 +342,7 @@ const MockBackend = {
         state.adminUserId = null;
         localStorage.setItem(APP_CONFIG.STORAGE_KEYS.DB_STATE, JSON.stringify(state));
       }
-      if (!state.platformExpenses) state.platformExpenses = [];
-      if (!state.subscriptionPayments) state.subscriptionPayments = [];
-      if (!state.patientFeedback) state.patientFeedback = [];
-      if (!state.supportTickets) state.supportTickets = [];
-      return state;
+      return normalizeDbState(state);
     }
 
     // The first admin is created once through the dedicated setup flow.

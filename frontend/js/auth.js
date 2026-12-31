@@ -97,6 +97,39 @@ const Auth = {
     this.saveSession(user, existing.backendToken);
   },
 
+  // The administrator's email may also belong to a patient; signing in with it always means the admin account.
+  findAccount(db, email) {
+    const matches = db.users.filter((item) => item.email.toLowerCase() === email);
+    return email === APP_CONFIG.ADMIN_EMAIL.toLowerCase()
+      ? matches.find((item) => item.role === 'ADMIN')
+      : matches[0];
+  },
+
+  // The one login page: the account decides which portal opens.
+  async signIn(email, password) {
+    const cleanEmail = email.trim().toLowerCase();
+    const db = await MockBackend.syncNow();
+    const account = this.findAccount(db, cleanEmail);
+
+    // Patients never wait for the hospital server.
+    if (account?.role === 'CUSTOMER') {
+      const result = await this.login(cleanEmail, password, 'CUSTOMER');
+      if (result.ok || account.status === 'SUSPENDED') return result;
+      // The same email can also belong to a doctor, whose account exists only on the server.
+      const backendAuth = await Promise.race([
+        BackendApi.login(cleanEmail, password).catch(() => null),
+        new Promise((resolve) => setTimeout(resolve, 6000, null))
+      ]);
+      return backendAuth?.role === 'DOCTOR' ? this.startBackendSession(backendAuth) : result;
+    }
+
+    const result = await this.loginProvider(cleanEmail, password);
+    if (result.unavailable && !account) {
+      return { ok: false, message: 'We could not check this account right now. Check the email address, or try again in a minute.' };
+    }
+    return result;
+  },
+
   async login(email, password, expectedRole = null) {
     const cleanEmail = email.toLowerCase().trim();
     if (expectedRole === 'DOCTOR') {
@@ -104,7 +137,7 @@ const Auth = {
     }
 
     let latestDb = await MockBackend.syncNow();
-    let matchedUser = latestDb.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    let matchedUser = this.findAccount(latestDb, cleanEmail);
     let firebaseAuthenticated = false;
 
     // Auto-provision ADMIN in MockBackend if authenticated directly against the Render backend
@@ -175,7 +208,7 @@ const Auth = {
     if (expectedRole && matchedUser.role !== expectedRole && !adminUsingBusinessSignIn) {
       return {
         ok: false,
-        message: `This account belongs to the ${matchedUser.role.toLowerCase()} portal. Use its sign-in page instead.`
+        message: `This account belongs to the ${matchedUser.role.toLowerCase()} portal.`
       };
     }
     if (matchedUser.role === 'ADMIN') {
@@ -274,7 +307,7 @@ const Auth = {
       if (expectedRole && backendAuth.role !== expectedRole) {
         return {
           ok: false,
-          message: `This account belongs to the ${backendAuth.role.toLowerCase()} portal. Use its sign-in page instead.`
+          message: `This account belongs to the ${backendAuth.role.toLowerCase()} portal.`
         };
       }
 
@@ -291,11 +324,11 @@ const Auth = {
         return this.startBackendSession(backendAuth);
       }
       if (backendAuth.role !== 'BUSINESS' && backendAuth.role !== 'ADMIN') {
-        return { ok: false, message: 'This account is not authorized for provider access.' };
+        return { ok: false, message: 'Invalid email or password.' };
       }
     } catch (error) {
       if (error.status !== 401) {
-        return { ok: false, message: `Secure provider sign-in failed: ${error.message}` };
+        return { ok: false, unavailable: true, message: `Secure sign-in failed: ${error.message}` };
       }
     }
 
@@ -394,11 +427,9 @@ const Auth = {
   },
 
   async loginWithFirebaseGoogle(chosenRole = null, businessName = '', expectedRole = null) {
-    if (expectedRole === 'BUSINESS' || chosenRole === 'BUSINESS') {
-      return {
-        ok: false,
-        message: 'Hospital accounts must sign in with their secure email and password to manage doctor access.'
-      };
+    if (['BUSINESS', 'ADMIN', 'DOCTOR'].includes(expectedRole)) return this.loginStaffWithGoogle(expectedRole);
+    if (chosenRole === 'BUSINESS') {
+      return { ok: false, message: 'Create the hospital account with an email and password first. You can use Google after that.' };
     }
     if (window.location.protocol === 'file:') {
       return { ok: false, message: 'Open login.html with VS Code Live Server (http://localhost:5500) to use Google Sign-In.' };
@@ -431,7 +462,7 @@ const Auth = {
       if (user && expectedRole && user.role !== expectedRole) {
         return {
           ok: false,
-          message: `This Google account belongs to the ${user.role.toLowerCase()} portal. Use its sign-in page instead.`
+          message: `This Google account belongs to the ${user.role.toLowerCase()} portal.`
         };
       }
 
@@ -504,6 +535,99 @@ const Auth = {
       }
       return { ok: false, message: err.message || 'Google sign-in failed.' };
     }
+  },
+
+  // The one login page with Google. Known patients go straight in; everyone else is checked by the server.
+  async signInWithGoogle() {
+    if (typeof FirebaseBridge === 'undefined' || !FirebaseBridge.init() || !FirebaseBridge.auth) {
+      return { ok: false, message: 'Google sign-in is not available right now. Use your email and password.' };
+    }
+    let user;
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      ({ user } = await FirebaseBridge.auth.signInWithPopup(provider));
+    } catch (error) {
+      return {
+        ok: false,
+        message: ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code)
+          ? 'Google sign-in was closed before it finished.'
+          : error.message || 'Google sign-in failed.'
+      };
+    }
+    if (!user?.email) return { ok: false, message: 'Google sign-in did not return an email address.' };
+
+    const email = user.email.trim().toLowerCase();
+    const db = await MockBackend.syncNow();
+    const account = this.findAccount(db, email);
+    if (account?.role === 'CUSTOMER') return this.loginWithFirebaseGoogle('CUSTOMER', '', 'CUSTOMER');
+    return this.loginStaffWithGoogle('BUSINESS', user, !account && email !== APP_CONFIG.ADMIN_EMAIL.toLowerCase());
+  },
+
+  // Hospital, doctor and admin: Google proves the email, the secure server decides the account and role.
+  // With `offerPatient`, an email that has no account may become a new patient after the person agrees.
+  async loginStaffWithGoogle(expectedRole, signedInUser = null, offerPatient = false) {
+    if (typeof FirebaseBridge === 'undefined' || !FirebaseBridge.init() || !FirebaseBridge.auth) {
+      return { ok: false, message: 'Google sign-in is not available right now. Use your email and password.' };
+    }
+    const refuse = (message) => {
+      FirebaseBridge.auth.signOut().catch(() => {});
+      return { ok: false, message };
+    };
+
+    let backendAuth;
+    try {
+      let user = signedInUser;
+      if (!user) {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        ({ user } = await FirebaseBridge.auth.signInWithPopup(provider));
+      }
+      backendAuth = await BackendApi.request('/auth/google', {
+        method: 'POST',
+        token: false,
+        body: { idToken: await user.getIdToken() }
+      });
+    } catch (error) {
+      if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code)) {
+        return { ok: false, message: 'Google sign-in was closed before it finished.' };
+      }
+      // 400 means the server knows this account but refuses it, so its reason is shown instead.
+      if (offerPatient && error.status !== 400) {
+        return { ok: false, needsRole: true, profile: { email: signedInUser.email } };
+      }
+      // A server without this endpoint answers with a status and no explanation.
+      if (/^Request failed \((403|404|405)\)/.test(error.message || '')) {
+        return refuse('Google sign-in for this portal needs the latest SecondServe server. Use your email and password until it is updated.');
+      }
+      return refuse(error.message || 'Google sign-in failed.');
+    }
+
+    if (offerPatient && backendAuth.role === 'CUSTOMER') {
+      return { ok: false, needsRole: true, profile: { email: signedInUser.email } };
+    }
+    const allowed = expectedRole === 'BUSINESS' ? ['BUSINESS', 'DOCTOR', 'ADMIN'] : [expectedRole];
+    if (!allowed.includes(backendAuth.role)) {
+      return refuse(`This Google account belongs to the ${String(backendAuth.role).toLowerCase()} portal.`);
+    }
+    if (backendAuth.role === 'DOCTOR') return this.startBackendSession(backendAuth);
+
+    const db = await MockBackend.syncNow();
+    const email = String(backendAuth.email).trim().toLowerCase();
+    const account = db.users.find((item) => item.email.toLowerCase() === email && item.role === backendAuth.role);
+    if (!account) {
+      return refuse('Sign in once with your email and password to finish setting up this portal. Google will work after that.');
+    }
+    if (account.role === 'ADMIN' &&
+        (db.adminUserId !== account.id || db.users.filter((item) => item.role === 'ADMIN').length !== 1)) {
+      return refuse('This account is not the designated platform administrator.');
+    }
+    if (account.status === 'SUSPENDED') return refuse('This account has been suspended by an administrator.');
+
+    const { password, passwordHash, passwordSalt, ...sessionUser } = account;
+    sessionUser.backendUserId = backendAuth.userId;
+    this.saveSession(sessionUser, backendAuth.token);
+    return { ok: true, user: sessionUser, redirectUrl: this.getPortalUrl(sessionUser.role) };
   },
 
   async register(payload) {
@@ -607,9 +731,8 @@ const Auth = {
     return `${depth}index.html`;
   },
 
-  getLoginUrl(role) {
+  getLoginUrl() {
     const depth = window.location.pathname.includes('/portals/') ? '../../' : '';
-    if (role === 'BUSINESS' || role === 'DOCTOR' || role === 'ADMIN') return `${depth}business-login.html`;
     return `${depth}login.html`;
   },
 
@@ -633,6 +756,22 @@ const Auth = {
         return null;
       }
     }
+    return user;
+  },
+
+  // Sidebar identity + sign-out for portal pages that have no controller of their own.
+  mountBusinessPage() {
+    const role = sessionStorage.getItem(APP_CONFIG.STORAGE_KEYS.ACTIVE_ROLE) === 'DOCTOR' ? 'DOCTOR' : 'BUSINESS';
+    const user = this.requireRole(role);
+    if (!user) return null;
+    const business = MockBackend.init().businesses.find((item) =>
+      String(item.id) === String(user.businessId) || item.ownerUserId === user.id || item.ownerId === user.id
+    );
+    const name = user.fullName || user.email || 'Business owner';
+    document.getElementById('sidebarUserName').textContent = name;
+    document.getElementById('sidebarBizName').textContent = business?.name || user.businessName || 'Clinic / Studio Portal';
+    document.getElementById('sidebarAvatar').textContent = name.slice(0, 2).toUpperCase();
+    document.getElementById('logoutBtn').addEventListener('click', () => this.logout());
     return user;
   },
 

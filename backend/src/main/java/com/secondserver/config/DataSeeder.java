@@ -102,12 +102,16 @@ public class DataSeeder implements CommandLineRunner {
         String normalizedEmail = adminEmail.trim().toLowerCase();
         User configuredAdmin = userRepo.findByEmail(normalizedEmail).orElse(null);
         if (configuredAdmin != null) {
-            if (configuredAdmin.getRole() == Role.ADMIN &&
-                    (configuredAdmin.getPasswordHash() == null ||
-                            !passwordEncoder.matches(adminPassword, configuredAdmin.getPasswordHash()))) {
-                configuredAdmin.setPasswordHash(passwordEncoder.encode(adminPassword));
+            // An address owned by a hospital or doctor cannot become the admin; keep the current one.
+            if (configuredAdmin.getRole() != Role.ADMIN) return;
+            boolean passwordChanged = configuredAdmin.getPasswordHash() == null ||
+                    !passwordEncoder.matches(adminPassword, configuredAdmin.getPasswordHash());
+            if (passwordChanged || !configuredAdmin.isActive()) {
+                if (passwordChanged) configuredAdmin.setPasswordHash(passwordEncoder.encode(adminPassword));
+                configuredAdmin.setActive(true);
                 userRepo.save(configuredAdmin);
             }
+            deactivateOtherAdmins(normalizedEmail);
             return;
         }
         userRepo.save(User.builder()
@@ -118,5 +122,16 @@ public class DataSeeder implements CommandLineRunner {
                 .verified(true)
                 .active(true)
                 .build());
+        deactivateOtherAdmins(normalizedEmail);
+    }
+
+    // There is one platform administrator: a replaced admin account must stop working.
+    private void deactivateOtherAdmins(String currentAdminEmail) {
+        userRepo.findByRoleOrderByFullNameAsc(Role.ADMIN).stream()
+                .filter(admin -> admin.isActive() && !admin.getEmail().equalsIgnoreCase(currentAdminEmail))
+                .forEach(admin -> {
+                    admin.setActive(false);
+                    userRepo.save(admin);
+                });
     }
 }

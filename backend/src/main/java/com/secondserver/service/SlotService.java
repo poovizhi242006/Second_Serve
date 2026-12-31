@@ -11,6 +11,7 @@ import com.secondserver.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -29,6 +30,14 @@ public class SlotService {
         }
 
         Long doctorUserId = request.getDoctorUserId();
+        User authenticatedUser = userRepository.findByEmail(businessEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Hospital account not found."));
+        if (authenticatedUser.getRole() == Role.DOCTOR) {
+            if (doctorUserId != null && !authenticatedUser.getId().equals(doctorUserId)) {
+                throw new IllegalArgumentException("Doctors can publish slots only for their own schedule.");
+            }
+            doctorUserId = authenticatedUser.getId();
+        }
         if (doctorUserId != null) {
             User doctor = userRepository.findById(doctorUserId)
                     .orElseThrow(() -> new IllegalArgumentException("Doctor account not found"));
@@ -53,7 +62,7 @@ public class SlotService {
 
     public List<AppointmentSlot> getAvailableSlots() {
         return slotRepository.findAll().stream()
-                .filter(slot -> slot.getStatus() == SlotStatus.AVAILABLE)
+                .filter(slot -> slot.getStatus() == SlotStatus.AVAILABLE && isUpcoming(slot))
                 .toList();
     }
 
@@ -66,14 +75,26 @@ public class SlotService {
         if (!business.getId().equals(businessId)) {
             throw new IllegalArgumentException("Hospital slots were not found.");
         }
+        User authenticatedUser = userRepository.findByEmail(businessEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Hospital account not found."));
+        if (authenticatedUser.getRole() == Role.DOCTOR) {
+            return slotRepository.findByBusinessIdOrderBySlotTimeAsc(businessId).stream()
+                    .filter(slot -> slot.getDoctorUserId() == null ||
+                            authenticatedUser.getId().equals(slot.getDoctorUserId()))
+                    .toList();
+        }
         return slotRepository.findByBusinessIdOrderBySlotTimeAsc(businessId);
+    }
+
+    private boolean isUpcoming(AppointmentSlot slot) {
+        return slot.getSlotTime() != null && slot.getSlotTime().isAfter(LocalDateTime.now());
     }
 
     public AppointmentSlot claimSlot(Long slotId, String customerEmail) {
         AppointmentSlot slot = slotRepository.findById(slotId)
                 .orElseThrow(() -> new IllegalArgumentException("Slot not found."));
 
-        if (slot.getStatus() != SlotStatus.AVAILABLE) {
+        if (slot.getStatus() != SlotStatus.AVAILABLE || !isUpcoming(slot)) {
             throw new IllegalArgumentException("Slot is no longer available.");
         }
 
@@ -95,6 +116,13 @@ public class SlotService {
         User business = hospitalAccessService.requireHospital(businessEmail);
         if (!business.getId().equals(slot.getBusinessId())) {
             throw new IllegalArgumentException("Slot not found.");
+        }
+        User authenticatedUser = userRepository.findByEmail(businessEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Hospital account not found."));
+        if (authenticatedUser.getRole() == Role.DOCTOR &&
+                slot.getDoctorUserId() != null &&
+                !authenticatedUser.getId().equals(slot.getDoctorUserId())) {
+            throw new IllegalArgumentException("You cannot modify another doctor's slot.");
         }
 
         slot.setBookedCustomerId(null);

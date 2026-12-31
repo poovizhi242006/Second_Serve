@@ -22,7 +22,7 @@ public class DoctorInviteRequest {
     private String department;
 
     @Size(max = 30)
-    @Pattern(regexp = "\\+?[0-9() .-]{7,30}")
+    @Pattern(regexp = "^$|\\+?[0-9() .-]{7,30}", message = "Enter a valid contact number.")
     private String phone;
 
     @Size(max = 100)

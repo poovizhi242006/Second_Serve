@@ -1,0 +1,9 @@
+/* The two-part S logo and app-style page changes, for the opening, sign-in and public pages only.
+   Portal pages do not load this file. */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+
+.logo { display: block; fill: none; stroke: currentColor; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.logo-b { stroke: var(--rose-400); }
+.brand-mark { width: 34px; height: 34px; border-radius: 0; background: none; color: inherit; }
+.brand-mark .logo { width: 100%; height: 100%; transition: transform 700ms var(--ease-out-expo); }
+.brand-logo:hover .brand-mark .logo { transform: rotate(-180deg); }

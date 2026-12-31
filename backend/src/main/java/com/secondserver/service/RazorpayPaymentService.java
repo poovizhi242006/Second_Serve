@@ -169,14 +169,7 @@ public class RazorpayPaymentService {
             throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "Razorpay has not confirmed this payment as captured.");
         }
 
-        Map<String, Object> service = findById(state, "services", booking.get("serviceId"));
-        if (numberValue(service.get("businessId")) != numberValue(booking.get("businessId"))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Appointment treatment does not match the provider.");
-        }
-        if (toPaise(service.get("price")) != expectedAmountPaise) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The appointment fee changed. Contact the clinic before retrying.");
-        }
-
+        // The money is already captured for the agreed order amount, so later price or service edits must not block recording it.
         Instant paidAt = Instant.now();
         Map<String, Object> payment = new HashMap<>();
         payment.put("receiptId", "SS-RZP-" + request.razorpayPaymentId());
@@ -220,7 +213,9 @@ public class RazorpayPaymentService {
     }
 
     private FirebaseApp firebaseApp() throws IOException {
-        if (!FirebaseApp.getApps().isEmpty()) return FirebaseApp.getInstance();
+        boolean defaultAppExists = FirebaseApp.getApps().stream()
+                .anyMatch(app -> FirebaseApp.DEFAULT_APP_NAME.equals(app.getName()));
+        if (defaultAppExists) return FirebaseApp.getInstance();
         if (firebaseProjectId.isBlank()) {
             throw new IllegalStateException("Firebase project is not configured.");
         }

@@ -2,6 +2,7 @@ package com.secondserver.controller;
 
 import com.secondserver.dto.AuthResponse;
 import com.secondserver.dto.DoctorActivationRequest;
+import com.secondserver.dto.GoogleSignInRequest;
 import com.secondserver.dto.LoginRequest;
 import com.secondserver.dto.RegisterRequest;
 import com.secondserver.service.AuthService;
@@ -25,6 +26,11 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/google")
+    public AuthResponse loginWithGoogle(@Valid @RequestBody GoogleSignInRequest request) {
+        return authService.loginWithGoogle(request.getIdToken());
     }
 
     @PostMapping("/doctor/activate")

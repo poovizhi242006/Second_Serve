@@ -1,0 +1,21 @@
+/* App opening: the logo draws itself, then sign in. */
+body { background: #C2315C; }
+.entry { position: relative; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px; overflow: hidden; background: linear-gradient(128deg, #8F2243 0%, #C2315C 42%, #E8517B 74%, #F58CA9 100%); color: var(--white); view-transition-name: panel; }
+
+.entry-brand { position: absolute; top: 50%; left: 50%; display: grid; justify-items: center; gap: 22px; translate: -50% -50%; view-transition-name: brand; }
+.entry-brand .logo { width: 132px; height: 132px; }
+.entry-brand .logo-a { stroke: var(--white); }
+.entry-brand .logo-b { stroke: #FFC2D2; }
+.entry-brand span { font: 700 2.3rem/1 var(--font-sans); letter-spacing: -0.03em; clip-path: inset(-10% 100% -20% 0); animation: wordIn 800ms 1050ms var(--ease-out-expo) forwards; }
+@keyframes wordIn { to { clip-path: inset(-10% -5% -20% 0); } }
+/* The first half is drawn; the second arrives to complete the S. */
+.entry-brand .logo path { stroke-dasharray: 1; }
+.entry-brand .logo-a { animation: draw 700ms 100ms var(--ease-swift) both; }
+.entry-brand .logo-b { animation: draw 700ms 620ms var(--ease-swift) both; }
+@keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+.entry-link { position: absolute; bottom: 40px; color: var(--white); }
+
+@media (prefers-reduced-motion: reduce) {
+  .entry *, .entry *::before { animation: none !important; transition: none !important; }
+  .entry-brand span { clip-path: none; }
+}

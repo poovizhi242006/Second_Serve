@@ -90,10 +90,10 @@
             : '<span style="color:var(--color-text-muted);font-size:.8rem;">Payment recorded.</span>';
     const paymentMeta = booking.status === 'PENDING_CONFIRMATION'
       ? '<span class="badge badge-neutral">PAYMENT AFTER CONFIRMATION</span>'
-      : booking.status === 'CANCELLED' || booking.status === 'DECLINED'
-        ? '<span class="badge badge-neutral">NO PAYMENT TAKEN</span>'
       : payment && payment.status === 'CUSTOMER_CONFIRMED'
       ? `<span class="badge badge-neutral">${UI.escapeHtml(payment.method || 'PAYMENT')} · ${payment.verified ? 'VERIFIED' : 'CUSTOMER-REPORTED'}</span>`
+      : booking.status === 'CANCELLED' || booking.status === 'DECLINED'
+        ? '<span class="badge badge-neutral">NO PAYMENT TAKEN</span>'
       : '<span class="badge badge-neutral">RAZORPAY SECURE CHECKOUT</span>';
     const receiptButton = payment && payment.verified
       ? `<button type="button" class="btn btn-outline btn-sm" data-download-receipt="${UI.escapeHtml(booking.id)}">Download receipt PDF</button>`
@@ -177,7 +177,8 @@
 
     activeBookingId = bookingId;
     checkoutInProgress = false;
-    document.getElementById('payClinicName').textContent = business.name;
+    document.getElementById('startRazorpayCheckout').disabled = false;
+    document.getElementById('payClinicName').textContent = business?.name || 'Clinic';
     document.getElementById('payServiceName').textContent = service.name;
     document.getElementById('payAppointmentTime').textContent = slot
       ? `${slot.slotDate} · ${slot.startTime}${slot.endTime ? `–${slot.endTime}` : ''}`
@@ -266,7 +267,7 @@
         currency: order.currency,
         order_id: order.orderId,
         name: 'SecondServe',
-        description: `${service.name} · ${business.name}`,
+        description: `${service?.name || 'Appointment'} · ${business?.name || 'Clinic'}`,
         prefill: {
           name: patientDetails.fullName,
           email: patientDetails.email,

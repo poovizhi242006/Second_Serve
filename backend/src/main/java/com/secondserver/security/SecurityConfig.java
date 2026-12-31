@@ -2,6 +2,8 @@ package com.secondserver.security;
 
 import java.util.List;
 
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +34,8 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // Let the container's error page render; otherwise every sendError() becomes an empty 403.
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/auth/**", "/api/slots/available", "/api/payments/**").permitAll()
                 .requestMatchers("/api/business/team/**").hasRole("BUSINESS")
@@ -43,6 +47,12 @@ public class SecurityConfig {
                 .requestMatchers("/api/slots/**").authenticated()
                 .anyRequest().authenticated()
             )
+            // Missing or expired sessions are 401; 403 stays for signed-in users without permission.
+            .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"message\":\"Your session is missing or expired. Sign in again.\"}");
+            }))
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

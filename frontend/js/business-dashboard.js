@@ -157,7 +157,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  refreshBusinessData();
+  refreshBusinessData().then(() => {
+    // Pass on this hospital's timed-out offers so slots never stay held.
+    const sweepOffers = () => {
+      if (cachedBusiness) SlotRecovery.sweep((offer) => offer.businessId === cachedBusiness.id);
+    };
+    sweepOffers();
+    window.setInterval(sweepOffers, 15000);
+  });
 });
 
 function renderBusinessPortal(updatedDb) {
@@ -338,7 +345,7 @@ function renderAvailabilityTimeOptions(selectedTime) {
 function renderBusinessAppointmentsPage(db, business) {
   if (!business) return;
   const bookings = db.bookings.filter((booking) => booking.businessId === business.id);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = UI.todayKey();
   const upcoming = bookings.filter((booking) => {
     const slot = db.slots.find((item) => item.id === booking.slotId);
     return booking.status === 'CONFIRMED' && slot && slot.slotDate >= today;
@@ -373,7 +380,7 @@ function renderBusinessAppointmentsPage(db, business) {
         item.id === slotId && item.businessId === business.id && item.status === 'OPEN'
       );
       if (!booking || !targetSlot || targetSlot.serviceId !== booking.serviceId ||
-          targetSlot.slotDate < new Date().toISOString().slice(0, 10)) {
+          !SlotRecovery.isUpcoming(targetSlot)) {
         UI.showToast('Choose a future open slot for the same service.', 'error');
         draw(latestDb);
         return;
@@ -414,7 +421,7 @@ function renderBusinessAppointmentsPage(db, business) {
 function drawBusinessAppointments(db, business, statusFilter) {
   const tbody = document.getElementById('businessAppointmentsBody');
   if (!tbody) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = UI.todayKey();
   const businessBookings = db.bookings.filter((booking) => booking.businessId === business.id);
   const relatedOfferForBooking = (booking) => db.offers.find((offer) =>
     offer.businessId === business.id &&
@@ -501,7 +508,7 @@ function drawBusinessAppointments(db, business, statusFilter) {
           candidate.businessId === business.id &&
           candidate.serviceId === booking.serviceId &&
           candidate.status === 'OPEN' &&
-          candidate.slotDate >= today
+          SlotRecovery.isUpcoming(candidate)
         )
       : [];
     const response = booking.status === 'PENDING_CONFIRMATION'
@@ -548,9 +555,11 @@ function renderDoctorAvailabilityPage(db, business) {
   const availabilityForm = document.getElementById('doctorAvailabilityForm');
   const leaveForm = document.getElementById('availabilityLeaveForm');
   if (!doctorSelect || !daysContainer || !availabilityForm || !leaveForm) return;
-  document.getElementById('availabilityLeaveDate').min = new Date().toISOString().slice(0, 10);
+  document.getElementById('availabilityLeaveDate').min = UI.todayKey();
 
-  const roster = (readHospitalTeam(business.id) || []).filter((member) => member.status === 'ACTIVE');
+  // Handlers below are bound once, so they must read the current roster and schedule, not first-render copies.
+  const getRoster = () => readHospitalTeam(business.id).filter((member) => member.status === 'ACTIVE');
+  const roster = getRoster();
   const previousSelection = doctorSelect.value;
   doctorSelect.innerHTML = `<option value="HOSPITAL">Hospital-wide schedule</option>${roster.map((member) =>
     `<option value="${UI.escapeHtml(member.id)}">${UI.escapeHtml(member.name)} · ${UI.escapeHtml(member.department)}</option>`
@@ -558,7 +567,8 @@ function renderDoctorAvailabilityPage(db, business) {
   if (roster.some((member) => member.id === previousSelection)) doctorSelect.value = previousSelection;
 
   const readSchedule = () => {
-    const schedules = business.doctorAvailability || {};
+    const current = MockBackend.init().businesses.find((item) => item.id === business.id) || business;
+    const schedules = current.doctorAvailability || {};
     return schedules[availabilityScheduleKey(doctorSelect.value)] || null;
   };
   const drawAvailability = () => {
@@ -595,6 +605,7 @@ function renderDoctorAvailabilityPage(db, business) {
       : '<div class="business-empty">No blocked dates added.</div>';
   };
   const saveSchedule = async (mutate, publishAvailability) => {
+    const roster = getRoster();
     const latestDb = MockBackend.init();
     const targetBusiness = latestDb.businesses.find((item) => item.id === business.id);
     if (!targetBusiness) {
@@ -669,7 +680,7 @@ function renderDoctorAvailabilityPage(db, business) {
       event.preventDefault();
       const date = document.getElementById('availabilityLeaveDate').value;
       const note = document.getElementById('availabilityLeaveNote').value.trim();
-      if (!date || date < new Date().toISOString().slice(0, 10)) {
+      if (!date || date < UI.todayKey()) {
         UI.showToast('Choose a leave date that is today or later.', 'error');
         return;
       }
@@ -694,7 +705,9 @@ function renderDoctorAvailabilityPage(db, business) {
       });
     });
   }
-  drawAvailability();
+  // Keep unsaved edits when a live update arrives mid-edit.
+  if (daysContainer.children.length && availabilityForm.contains(document.activeElement)) drawBlockedDates();
+  else drawAvailability();
 }
 
 function renderBusinessFeedbackPage(db, business) {
@@ -809,7 +822,7 @@ function renderDashboardPage(db, business) {
   const totalSlots = bizSlots.length;
   const cancelledSlots = bizSlots.filter((s) => s.wasCancelled).length;
   const recoveredSlots = bizSlots.filter((s) => s.status === 'RECOVERED').length;
-  const recoveryRate = cancelledSlots > 0 ? Math.round((recoveredSlots / cancelledSlots) * 100) : 100;
+  const recoveryRate = cancelledSlots > 0 ? Math.min(100, Math.round((recoveredSlots / cancelledSlots) * 100)) : 100;
 
   document.getElementById('welcomeBizTitle').textContent = `Welcome back, ${business.name}`;
   document.getElementById('verifyBadge').innerHTML = business.verified
@@ -922,6 +935,9 @@ async function refreshHospitalTeamFromBackend(business) {
 
 async function syncHospitalAppointmentsToBackend(db, business) {
   if (hospitalAppointmentSyncDisabled || !business || !getBusinessPortalToken()) return;
+  // Without the roster (doctor sessions, or before it loads) this would clear every doctor assignment.
+  if (getBusinessPortalUser().role !== 'BUSINESS' ||
+      sessionStorage.getItem(getHospitalTeamCacheKey(business.id)) === null) return;
   const latestBookings = new Map();
   db.bookings
     .filter((booking) =>
@@ -953,7 +969,7 @@ async function syncHospitalAppointmentsToBackend(db, business) {
       (String(member.id) === String(slot.doctorId) ||
         (legacyDoctor && member.email.toLowerCase() === legacyDoctor.email.toLowerCase()))
     );
-    const status = booking.status === 'CONFIRMED' && slot.slotDate < new Date().toISOString().slice(0, 10)
+    const status = booking.status === 'CONFIRMED' && slot.slotDate < UI.todayKey()
       ? 'COMPLETED'
       : booking.status;
     appointments.push({
@@ -983,6 +999,7 @@ function scheduleHospitalAppointmentSync(db, business) {
   clearTimeout(hospitalAppointmentSyncTimeout);
   hospitalAppointmentSyncTimeout = setTimeout(() => {
     syncHospitalAppointmentsToBackend(db, business).catch((error) => {
+      if (handleHospitalSessionError(error)) return;
       if (!handleMissingHospitalAccount(error)) {
         UI.showToast(`Appointment sync to the secure server failed: ${error.message}`, 'error');
       }
@@ -1086,7 +1103,7 @@ function renderHospitalDashboardPage(db, business) {
           const patient = db.users.find((user) => user.id === offer.customerId);
           const slot = db.slots.find((item) => item.id === offer.slotId);
           const service = slot && db.services.find((item) => item.id === slot.serviceId);
-          let status = ['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED'].includes(offer.status)
+          let status = ['PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(offer.status)
             ? offer.status
             : 'PENDING';
           const expiresAt = Date.parse(offer.expiresAt || '');
@@ -1094,7 +1111,7 @@ function renderHospitalDashboardPage(db, business) {
             status = 'EXPIRED';
           }
           const statusClass = status === 'ACCEPTED' ? 'badge-lime' : status === 'PENDING' ? 'badge-coral' : 'badge-neutral';
-          const responseLabel = status === 'PENDING' ? 'Awaiting response' : status;
+          const responseLabel = status === 'PENDING' ? 'Awaiting response' : status === 'REJECTED' ? 'DECLINED' : status;
           const countdown = status === 'PENDING' && Number.isFinite(expiresAt)
             ? `<small class="hospital-response-time" data-hospital-offer-timer="${UI.escapeHtml(offer.expiresAt)}">${UI.formatCountdown(offer.expiresAt)} remaining</small>`
             : '';
@@ -1222,12 +1239,12 @@ function renderHospitalTeamPage(business) {
         showDoctorInvitationLink(invitation.fullName, invitation.activationToken, shareOutput);
         await refreshHospitalTeamFromBackend(business);
         UI.showToast('Doctor profile sent to the platform admin for review. Share the activation link after approval.');
+        form.reset();
       } catch (error) {
         UI.showToast(`Doctor invitation failed: ${error.message}`, 'error');
       } finally {
         submit.disabled = false;
       }
-      form.reset();
       renderHospitalTeamPage(business);
     });
   }
@@ -1596,6 +1613,7 @@ function renderSchedulePage(db, business) {
   );
   const doctorSelect = document.getElementById('slotDoctorId');
   if (doctorSelect) {
+    const previousDoctor = doctorSelect.value;
     const activeDoctors = (readHospitalTeam(business.id) || []).filter((member) => member.status === 'ACTIVE');
     if (doctorOwnerId) {
       doctorSelect.innerHTML = `<option value="${UI.escapeHtml(doctorOwnerId)}">${UI.escapeHtml(user.fullName)}</option>`;
@@ -1605,17 +1623,21 @@ function renderSchedulePage(db, business) {
       doctorSelect.innerHTML = `<option value="">Hospital-wide availability</option>${activeDoctors.map((member) =>
         `<option value="${UI.escapeHtml(member.serverId || member.id)}">${UI.escapeHtml(member.name)}</option>`
       ).join('')}`;
+      if (activeDoctors.some((member) => String(member.serverId || member.id) === previousDoctor)) {
+        doctorSelect.value = previousDoctor;
+      }
     }
   }
 
   if (serviceSelect) {
+    const previousService = serviceSelect.value;
     serviceSelect.innerHTML = bizServices.length
       ? bizServices
           .map((s) => `<option value="${s.id}">${UI.escapeHtml(s.name)} (${s.durationMinutes}m)</option>`)
           .join('')
       : '<option value="">Add a service first in Services Catalog</option>';
 
-    const requestedServiceId = Number(new URLSearchParams(window.location.search).get('serviceId'));
+    const requestedServiceId = Number(previousService || new URLSearchParams(window.location.search).get('serviceId'));
     if (bizServices.some((service) => service.id === requestedServiceId)) {
       serviceSelect.value = String(requestedServiceId);
     }
@@ -1623,7 +1645,7 @@ function renderSchedulePage(db, business) {
 
   const dateInput = document.getElementById('slotDate');
   if (dateInput && !dateInput.value) {
-    dateInput.value = new Date().toISOString().split('T')[0];
+    dateInput.value = UI.todayKey();
   }
 
   const createForm = document.getElementById('createSlotForm');
@@ -1646,7 +1668,12 @@ function renderSchedulePage(db, business) {
         UI.showToast('The slot end time must be after its start time.', 'error');
         return;
       }
-      const availability = business.doctorAvailability || {};
+      if (!SlotRecovery.isUpcoming({ slotDate, startTime })) {
+        UI.showToast('Choose a slot time in the future.', 'error');
+        return;
+      }
+      const currentBusiness = latestDb.businesses.find((item) => item.id === business.id) || business;
+      const availability = currentBusiness.doctorAvailability || {};
       const doctorSchedule = availability[availabilityScheduleKey(doctorId)] || availability.HOSPITAL;
       const assignedDoctor = doctorId
         ? readHospitalTeam(business.id).find((member) =>
@@ -1689,7 +1716,7 @@ function renderSchedulePage(db, business) {
       };
       latestDb.slots.push(newSlot);
 
-      const match = dispatchPriorityOffer(latestDb, newSlot);
+      const match = SlotRecovery.dispatch(latestDb, newSlot);
       MockBackend.save(latestDb);
       UI.showToast(
         match
@@ -1707,7 +1734,20 @@ function drawScheduleTable(db, business) {
   const tbody = document.getElementById('scheduleTableBody');
   if (!tbody) return;
 
-  const slots = db.slots.filter((s) => s.businessId === business.id && !s.deletedAt);
+  const user = getBusinessPortalUser();
+  const doctorOwnerId = user && user.role === 'DOCTOR'
+    ? String(user.backendUserId || user.id)
+    : null;
+  const slots = db.slots.filter((slot) =>
+    String(slot.businessId) === String(business.id) &&
+    !slot.deletedAt &&
+    (
+      !doctorOwnerId ||
+      slot.doctorId == null ||
+      String(slot.doctorId) === doctorOwnerId ||
+      String(slot.doctorUserId) === doctorOwnerId
+    )
+  );
   const customers = db.users
     .filter((user) => user.role === 'CUSTOMER')
     .slice()
@@ -1903,7 +1943,7 @@ function drawScheduleTable(db, business) {
         return;
       }
 
-      const match = dispatchPriorityOffer(latestDb, slot);
+      const match = SlotRecovery.dispatch(latestDb, slot);
       if (!match) {
         UI.showToast('No matching waitlist requests are available for this slot.', 'error');
         drawScheduleTable(latestDb, business);
@@ -1991,50 +2031,6 @@ function drawScheduleTable(db, business) {
   });
 }
 
-function dispatchPriorityOffer(db, slot) {
-  const candidates = db.waitlist
-    .filter(
-      (entry) =>
-        entry.businessId === slot.businessId &&
-        entry.serviceId === slot.serviceId &&
-        entry.status === 'WAITING' &&
-        db.users.some((user) => user.id === entry.customerId && user.role === 'CUSTOMER')
-    )
-    .sort((first, second) => (Number(second.priorityScore) || 0) - (Number(first.priorityScore) || 0));
-
-  if (candidates.length === 0) {
-    slot.status = 'OPEN';
-    return null;
-  }
-
-  const candidate = candidates[0];
-  const user = db.users.find((customer) => customer.id === candidate.customerId);
-  const offerId = Date.now();
-  candidate.status = 'OFFERED';
-  slot.status = 'RECOVERING';
-  db.offers.push({
-    id: offerId,
-    slotId: slot.id,
-    waitlistId: candidate.id,
-    customerId: candidate.customerId,
-    businessId: slot.businessId,
-    serviceId: slot.serviceId,
-    status: 'PENDING',
-    expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString()
-  });
-  db.notifications.push({
-    id: offerId + 1,
-    userId: candidate.customerId,
-    type: 'SLOT_OFFER',
-    relatedOfferId: offerId,
-    message: `A slot opened for ${db.services.find((service) => service.id === slot.serviceId)?.name || 'your requested service'} on ${slot.slotDate} at ${slot.startTime}. You are the top match (${Number(candidate.priorityScore) || 0}%). Accept within 15 minutes.`,
-    read: false,
-    createdAt: new Date().toISOString()
-  });
-
-  return { candidate, user };
-}
-
 /**
  * Core Automatic Matching Engine
  */
@@ -2046,12 +2042,22 @@ function executeAutomaticMatchingEngine(db, slotId) {
   const existingBooking = db.bookings.find((b) => b.slotId === slot.id && b.status === 'CONFIRMED');
   if (existingBooking) {
     existingBooking.status = 'CANCELLED';
+    existingBooking.providerRespondedAt = new Date().toISOString();
+    db.notifications.push({
+      id: Date.now() - 1,
+      userId: existingBooking.customerId,
+      type: 'BOOKING_CANCELLED',
+      relatedBookingId: existingBooking.id,
+      message: `Your appointment on ${slot.slotDate} at ${slot.startTime} was cancelled by the provider.`,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
   }
 
   slot.wasCancelled = true;
 
   // 2. Dispatch the slot to the highest-scoring eligible waitlist customer.
-  const match = dispatchPriorityOffer(db, slot);
+  const match = SlotRecovery.dispatch(db, slot, existingBooking?.customerId);
   if (!match) {
     MockBackend.save(db);
     UI.showToast('Appointment cancelled. No matching waitlist entries—slot reopened publicly.', 'error');
@@ -2416,7 +2422,7 @@ function renderWaitlistPage(db, business) {
         booking.providerConfirmedAt = new Date().toISOString();
         booking.providerConfirmedBy = getBusinessPortalUser()?.id || null;
         const acceptedSlot = latestDb.slots.find((slot) => slot.id === offer.slotId);
-        if (acceptedSlot) acceptedSlot.status = 'BOOKED';
+        if (acceptedSlot) acceptedSlot.status = booking.recovered ? 'RECOVERED' : 'BOOKED';
         latestDb.notifications.push({
           id: Date.now(),
           userId: offer.customerId,
@@ -2485,12 +2491,15 @@ function renderProfilePage(db, business) {
   const form = document.getElementById('bizProfileForm');
   if (!form || !business) return;
 
-  document.getElementById('profBizName').value = business.name;
-  document.getElementById('profCategory').value = business.category;
-  document.getElementById('profCity').value = business.city;
-  document.getElementById('profAddress').value = business.address;
-  document.getElementById('profUpiId').value = business.upiId || '';
-  document.getElementById('profLicense').value = business.licenseNumber;
+  // Do not overwrite what the owner is typing when a live update arrives.
+  if (!form.contains(document.activeElement)) {
+    document.getElementById('profBizName').value = business.name || '';
+    document.getElementById('profCategory').value = business.category || '';
+    document.getElementById('profCity').value = business.city || '';
+    document.getElementById('profAddress').value = business.address || '';
+    document.getElementById('profUpiId').value = business.upiId || '';
+    document.getElementById('profLicense').value = business.licenseNumber || '';
+  }
 
   if (!form.dataset.bound) {
     form.dataset.bound = 'true';

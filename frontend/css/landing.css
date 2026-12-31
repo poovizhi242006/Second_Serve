@@ -399,6 +399,7 @@ body {
 }
 
 .portal-role-grid {
+  width: 100%;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   justify-content: center;
   max-width: 1000px;
@@ -457,6 +458,7 @@ body {
 }
 
 .portal-card {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -619,6 +621,56 @@ body {
   }
   .calc-banner {
     padding: 28px 22px;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .nav-inner {
+    height: 68px;
+    gap: 10px;
+  }
+
+  .brand-logo {
+    gap: 8px;
+    font-size: 1.05rem;
+  }
+
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+  }
+
+  .nav-actions .btn-outline {
+    display: none;
+  }
+
+  .nav-actions .btn-sm {
+    padding: 8px 11px;
+  }
+
+  .section-block {
+    padding: 56px 0;
+  }
+
+  .card {
+    padding: 22px 20px;
+  }
+
+  .portal-card-head {
+    align-items: flex-start;
+  }
+
+  .portal-card-actions {
+    flex-direction: column;
+  }
+
+  .portal-card-actions .btn {
+    width: 100%;
   }
 }
 

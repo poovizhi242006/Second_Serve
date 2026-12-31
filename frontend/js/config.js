@@ -4,7 +4,7 @@
 
 const APP_CONFIG = {
   APP_NAME: 'SecondServe',
-  ADMIN_EMAIL: 'superadmin@secondserve.com',
+  ADMIN_EMAIL: 'poo361583@gmail.com',
   API_BASE_URL: 'https://secondserve-updated.onrender.com/api',
   DEMO_MODE: false,
   GOOGLE_CLIENT_ID: '702125022404-vsfo7ech2em2pkg9lvjbgkqtnelsrmko.apps.googleusercontent.com',

@@ -1,0 +1,91 @@
+/* SecondServe design tokens.
+   Palette: blush, rose, burgundy, plum, white, warm off-white. Two type families only. */
+:root {
+  /* Plum and burgundy, dark to light */
+  --plum-950: #150B11;
+  --plum-900: #1E1118;
+  --plum-800: #2B1622;
+  --burgundy-800: #442033;
+  --burgundy-700: #582740;
+  --burgundy-600: #8F2243;
+  --burgundy-500: #B8335A;
+  /* Rose and blush */
+  --rose-500: #D94872;
+  --rose-400: #E36488;
+  --rose-300: #F07598;
+  --rose-200: #F4B8C8;
+  --blush-200: #F3C4CE;
+  --blush-100: #FBECEF;
+  --blush-50: #FFF5F8;
+  --ivory: #FBF7F4;
+  --white: #FFFFFF;
+
+  /* Scenes */
+  --scene-dark: radial-gradient(120% 90% at 85% -10%, #6B2A47 0%, rgba(107, 42, 71, 0) 55%), linear-gradient(160deg, #2B1622 0%, #1E1118 55%, #150B11 100%);
+  --scene-rose: linear-gradient(135deg, #E36488 0%, #B8335A 100%);
+
+  /* Names used across the existing pages */
+  --color-canvas: var(--ivory);
+  --color-canvas-soft: #FDF5F7;
+  --color-canvas-deep: var(--blush-200);
+  --color-surface: #FFFFFF;
+  --color-surface-solid: #FFFFFF;
+  --color-surface-soft: #FDF5F7;
+  --color-surface-elevated: #FFFFFF;
+  --color-navy: var(--plum-900);
+  --color-navy-soft: #36202C;
+  --color-plum-deep: var(--plum-950);
+  --color-lime: var(--rose-400);
+  --color-lime-bright: var(--rose-300);
+  --color-coral: var(--burgundy-500);
+  --color-coral-soft: #FCE4EC;
+  --color-rose-tint: var(--blush-50);
+
+  --color-success-bg: #ECFDF5;
+  --color-success-text: #047857;
+  --color-success-border: rgba(16, 185, 129, 0.28);
+  --color-warning-bg: #FBDFE7;
+  --color-warning-text: #4A1026;
+  --color-warning-border: transparent;
+
+  --color-text: var(--plum-900);
+  --color-text-primary: var(--plum-900);
+  --color-text-secondary: #5C434E;
+  --color-text-muted: #7A5F6B;
+
+  --color-border: rgba(88, 39, 64, 0.14);
+  --color-border-strong: rgba(88, 39, 64, 0.3);
+  --color-border-glass: rgba(255, 255, 255, 0.85);
+  --shadow-xs: none;
+  --shadow-sm: 0 10px 30px -14px rgba(68, 32, 51, 0.28);
+  --shadow-md: 0 24px 50px -24px rgba(30, 17, 24, 0.42);
+  --shadow-lg: 0 40px 90px -36px rgba(30, 17, 24, 0.6);
+  --shadow-glow: var(--shadow-sm);
+
+  /* Type */
+  --font-sans: 'Hanken Grotesk', 'Segoe UI', sans-serif;
+  --font-display: 'Bodoni Moda', 'Bodoni MT', Didot, Georgia, serif;
+  --font-mono: var(--font-sans); /* small labels: sans with tabular figures */
+  --text-xs: 0.8rem;
+  --text-sm: 0.92rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-2xl: 2rem;
+
+  /* Shape and layout */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
+  --sidebar-width: 264px;
+  --topbar-height: 76px;
+  --gutter: clamp(20px, 4.4vw, 72px);
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-swift: cubic-bezier(0.65, 0, 0.15, 1);
+  --transition-fast: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-base: 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  --focus-ring: 0 0 0 3px rgba(227, 100, 136, 0.4);
+}
