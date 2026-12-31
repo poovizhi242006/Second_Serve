@@ -5,7 +5,8 @@
 const APP_CONFIG = {
   APP_NAME: 'SecondServe',
   ADMIN_EMAIL: 'poo361583@gmail.com',
-  API_BASE_URL: 'https://secondserve-updated.onrender.com/api',
+  // The server that serves this website also serves the API. The local preview on port 5500 uses a local server.
+  API_BASE_URL: ['5500', '5501'].includes(window.location.port) ? 'http://localhost:8080/api' : '/api',
   DEMO_MODE: false,
   GOOGLE_CLIENT_ID: '702125022404-vsfo7ech2em2pkg9lvjbgkqtnelsrmko.apps.googleusercontent.com',
   EMAILJS: {

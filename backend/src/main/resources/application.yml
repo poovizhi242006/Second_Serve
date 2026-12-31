@@ -1,5 +1,7 @@
 server:
   port: ${PORT:8080}
+  # The host's proxy ends HTTPS; trust its headers so same-site requests are recognised.
+  forward-headers-strategy: framework
 
 spring:
   datasource:

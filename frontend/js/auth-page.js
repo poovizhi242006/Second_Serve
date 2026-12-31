@@ -17,6 +17,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof MockBackend !== 'undefined') {
     MockBackend.init();
   }
+  // Start the server while the person is still typing, and explain a long wait instead of failing.
+  if (typeof Auth !== 'undefined') Auth.wakeServer();
+  const explainLongWait = () => {
+    const timer = setTimeout(() => showAuthError('The server is starting up. This can take up to two minutes. Keep this page open and we will sign you in.'), 5000);
+    return () => clearTimeout(timer);
+  };
+
   // 1. Google. The login page works out the account; the register page has already chosen "patient".
   const googleBtn = document.getElementById('googleRealLoginBtn');
   const newPatientModal = document.getElementById('googleRoleModal');
@@ -137,7 +144,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       try {
-        const res = await Auth.signIn(email, password);
+        const stopExplaining = explainLongWait();
+        const res = await Auth.signIn(email, password).finally(stopExplaining);
+        if (authErrorBox) authErrorBox.hidden = true;
         if (!res.ok) {
           showAuthError(res.message || 'Sign in failed. Please check your details and try again.');
           return;

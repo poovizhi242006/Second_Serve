@@ -105,6 +105,30 @@ const Auth = {
       : matches[0];
   },
 
+  // The hosted server sleeps when idle and can need two minutes to start. Resolves true once it answers.
+  wakeServer(maxWaitMs = 180000) {
+    if (!this.serverAwake) {
+      const deadline = Date.now() + maxWaitMs;
+      const attempt = async () => {
+        while (Date.now() < deadline) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 30000);
+          try {
+            const response = await fetch(`${APP_CONFIG.API_BASE_URL}/slots/available`, { signal: controller.signal });
+            if (response.status < 500 && response.status !== 429) return true;
+          } catch { /* still starting */ } finally {
+            clearTimeout(timer);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 4000));
+        }
+        this.serverAwake = null; // a later sign-in may try again
+        return false;
+      };
+      this.serverAwake = attempt();
+    }
+    return this.serverAwake;
+  },
+
   // The one login page: the account decides which portal opens.
   async signIn(email, password) {
     const cleanEmail = email.trim().toLowerCase();
@@ -123,9 +147,10 @@ const Auth = {
       return backendAuth?.role === 'DOCTOR' ? this.startBackendSession(backendAuth) : result;
     }
 
+    await this.wakeServer();
     const result = await this.loginProvider(cleanEmail, password);
     if (result.unavailable && !account) {
-      return { ok: false, message: 'We could not check this account right now. Check the email address, or try again in a minute.' };
+      return { ok: false, message: 'The server is not answering right now. Please try again in a few minutes.' };
     }
     return result;
   },
@@ -561,6 +586,7 @@ const Auth = {
     const db = await MockBackend.syncNow();
     const account = this.findAccount(db, email);
     if (account?.role === 'CUSTOMER') return this.loginWithFirebaseGoogle('CUSTOMER', '', 'CUSTOMER');
+    await this.wakeServer();
     return this.loginStaffWithGoogle('BUSINESS', user, !account && email !== APP_CONFIG.ADMIN_EMAIL.toLowerCase());
   },
 

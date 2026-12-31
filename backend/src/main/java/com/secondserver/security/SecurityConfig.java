@@ -45,7 +45,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/waitlist/my", "/api/waitlist/join/**").hasRole("CUSTOMER")
                 .requestMatchers("/api/waitlist/business/**").hasAnyRole("BUSINESS", "DOCTOR")
                 .requestMatchers("/api/slots/**").authenticated()
-                .anyRequest().authenticated()
+                .requestMatchers("/api/**").authenticated()
+                // Everything else is the public website: HTML, CSS and scripts. Data stays behind /api.
+                .anyRequest().permitAll()
             )
             // Missing or expired sessions are 401; 403 stays for signed-in users without permission.
             .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> {

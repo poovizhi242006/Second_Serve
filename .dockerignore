@@ -1,0 +1,6 @@
+.git
+**/target
+backend/data
+**/.env
+**/*.env
+frontend/all.html
