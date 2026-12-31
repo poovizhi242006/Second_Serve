@@ -4,33 +4,47 @@
    Recovered Slot Audit Trail, and Complaint Resolution.
    ========================================================================== */
 
-let adminFinanceChart = null;
-let adminSectorChart = null;
-let adminFinanceRange = 6;
+let bookingTrendChart = null;
+let bookingTrendRange = AdminPrefs.value.trendMonths;
 
 document.addEventListener('DOMContentLoaded', async () => {
-  if (!Auth.requireRole('ADMIN')) return;
-
-  let db = await MockBackend.syncNow();
   const user = Auth.requireRole('ADMIN');
   if (!user) return;
-  hydrateAdminHeader(user);
+  hydrateAdminHeader();
 
   const page = document.body.dataset.page;
-  if (page === 'admin-subscriptions') {
-    await migrateExistingSubscriptionsToBackend(db);
+  AdminUI.start();
+  const accountLoaded = AdminAccount.load();
+
+  // Show the data saved in this browser at once, then replace it with the latest cloud copy.
+  let db = MockBackend.init();
+  const savedCopy = JSON.stringify(db);
+  if ((db.businesses || []).length || (db.users || []).length > 1) {
+    renderAdminData(page, db);
+    AdminUI.ready();
   }
+  AdminUI.setSyncing(true);
+  try {
+    db = await MockBackend.syncNow();
+  } finally {
+    AdminUI.setSyncing(false);
+  }
+  if (!Auth.requireRole('ADMIN')) return;
+
   const renderPage = (latestDb) => {
     db = latestDb;
-    if (page === 'admin-dashboard') renderAdminDashboard(db);
-    if (page === 'admin-businesses') renderAdminBusinesses(db);
-    if (page === 'admin-users') renderAdminUsers(db);
-    if (page === 'admin-reports') renderAdminReports(db);
-    if (page === 'admin-subscriptions') renderAdminSubscriptions(db);
-    if (page === 'admin-revenue-reports') renderAdminRevenueReports(db);
+    renderAdminData(page, db);
     if (page === 'admin-doctors') loadAdminDoctorAccounts();
   };
-  renderPage(db);
+  if (page === 'admin-doctors' || !document.body.classList.contains('is-ready') || JSON.stringify(db) !== savedCopy) {
+    renderPage(db);
+  }
+  AdminUI.ready();
+  // Saved preferences and notices arrive from the server; draw again only once they are known.
+  accountLoaded.then(() => {
+    if (!bookingTrendChart) bookingTrendRange = AdminPrefs.value.trendMonths;
+    if (AdminAccount.state === 'ready' || page === 'admin-profile') renderAdminData(page, db);
+  });
   if (page === 'admin-businesses') {
     await loadDoctorVerificationQueue();
     window.setInterval(() => {
@@ -52,7 +66,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('secondserve:db-updated', (event) => {
     renderPage(event.detail || MockBackend.init());
   });
+  if (page === 'admin-subscriptions') await migrateExistingSubscriptionsToBackend(db);
 });
+
+function renderAdminData(page, db) {
+  if (page === 'admin-dashboard') renderAdminDashboard(db);
+  if (page === 'admin-businesses') renderAdminBusinesses(db);
+  if (page === 'admin-users') renderAdminUsers(db);
+  if (page === 'admin-reports') renderAdminReports(db);
+  if (page === 'admin-subscriptions') renderAdminSubscriptions(db);
+  if (page === 'admin-profile') AdminAccountPage.render(db);
+  AdminAccount.showBadge(db);
+}
 
 async function migrateExistingSubscriptionsToBackend(db) {
   const businesses = db.businesses.filter((business) =>
@@ -81,16 +106,16 @@ async function migrateExistingSubscriptionsToBackend(db) {
     }
   }
   if (failures.length) {
-    UI.showToast(`Some hospital subscriptions need server sync: ${failures.slice(0, 3).join('; ')}`, 'error');
+    // Shown to developers only: older hospitals may have no account on this server.
+    console.info('Hospital subscriptions not on the server:', failures);
   }
 }
 
-function hydrateAdminHeader(user) {
-  const nameEl = document.getElementById('adminUserName');
+function hydrateAdminHeader() {
   const logoutBtn = document.getElementById('logoutBtn');
   const resetDemoBtn = document.getElementById('resetDemoStateBtn');
 
-  if (nameEl) nameEl.textContent = user.fullName;
+  AdminAccount.showIdentity();
   if (logoutBtn) logoutBtn.addEventListener('click', () => Auth.logout());
 
   if (resetDemoBtn) {
@@ -98,9 +123,11 @@ function hydrateAdminHeader(user) {
       if (!window.confirm('Reset business, customer, appointment, feedback, support, expense, and payment demo data? The administrator account will be kept.')) return;
       resetDemoBtn.disabled = true;
       const state = await MockBackend.resetToCleanDatabase();
+      AdminAccount.log('PLATFORM_RESET');
       UI.showToast('Platform demo data reset. Admin account retained.');
       if (document.body.dataset.page === 'admin-dashboard') renderAdminDashboard(state);
-      setTimeout(() => { resetDemoBtn.disabled = false; }, 500);
+      const word = document.getElementById('resetConfirmWord');
+      if (word) word.value = '';
     });
   }
 }
@@ -256,25 +283,25 @@ function setSubscriptionRowMessage(container, businessId, message) {
 function renderAdminDashboard(db) {
   const totalBusinesses = db.businesses.filter((business) => !business.deleted).length;
   const totalCustomers = db.users.filter((u) => u.role === 'CUSTOMER').length;
-  const recoveredSlots = db.slots.filter((s) => s.status === 'RECOVERED').length;
-  const cancelledSlots = db.slots.filter((s) => s.wasCancelled).length;
-  const recoveryRate = cancelledSlots + recoveredSlots > 0
-    ? Math.round((recoveredSlots / Math.max(cancelledSlots, recoveredSlots)) * 100)
-    : 0;
   const confirmedBookings = db.bookings.filter((booking) => booking.status === 'CONFIRMED').length;
   const refundCount = db.bookings.filter((booking) =>
     booking.payment && booking.payment.refundStatus === 'REQUESTED'
   ).length;
   const incomeRecords = getPlatformIncomeRecords(db);
-  const platformIncome = incomeRecords.reduce((sum, record) => sum + record.amount, 0);
 
-  document.getElementById('kpiTotalBusinesses').textContent = totalBusinesses;
-  document.getElementById('kpiTotalCustomers').textContent = totalCustomers;
-  document.getElementById('kpiConfirmedBookings').textContent = confirmedBookings;
-  document.getElementById('kpiRecoveryRate').textContent = `${recoveryRate}%`;
-  document.getElementById('kpiPlatformRecovered').textContent = recoveredSlots;
-  document.getElementById('kpiPlatformRevenue').textContent = formatAdminCurrency(platformIncome);
-  document.getElementById('kpiRefundRequests').textContent = refundCount;
+  AdminUI.setNumber('kpiTotalBusinesses', totalBusinesses);
+  AdminUI.setNumber('kpiTotalCustomers', totalCustomers);
+  AdminUI.setNumber('kpiConfirmedBookings', confirmedBookings);
+  renderOverview(db, { totalBusinesses, totalCustomers, confirmedBookings });
+  renderBookingTrend(db);
+  renderBookingShare(db);
+
+  AdminUI.renderAttention([
+    { total: db.businesses.filter((business) => !business.verified && !business.deleted).length, label: 'clinics to verify', one: 'clinic to verify', href: 'businesses.html' },
+    { total: refundCount, label: 'refund requests', one: 'refund request', href: 'reports.html#payments' },
+    { total: (db.complaints || []).filter((item) => item.status === 'OPEN').length, label: 'open disputes', one: 'open dispute', href: 'reports.html#disputes' },
+    { total: (db.supportTickets || []).filter((item) => item.status !== 'RESOLVED').length, label: 'support requests', one: 'support request', href: 'reports.html#support' }
+  ]);
 
   // Pending Business Verifications Queue
   const pendingBody = document.getElementById('adminPendingBizBody');
@@ -315,26 +342,12 @@ function renderAdminDashboard(db) {
     });
   }
 
-  renderFinancialPulse(db, incomeRecords);
-  renderExpenseList(db);
-  renderSectorChart(db);
+  renderSectorMix(db);
   renderAdminActivity(db, incomeRecords);
-  bindAdminDashboardControls();
 }
 
-function renderAdminRevenueReports(db) {
-  const incomeRecords = getPlatformIncomeRecords(db);
-  renderFinancialPulse(db, incomeRecords);
-  renderExpenseList(db);
-  bindAdminDashboardControls();
-}
-
-function renderActiveAdminFinance(db) {
-  if (document.body.dataset.page === 'admin-revenue-reports') {
-    renderAdminRevenueReports(db);
-    return;
-  }
-  renderAdminDashboard(db);
+function adminMoment(value) {
+  return Number.isNaN(Date.parse(value || '')) ? value || '—' : AdminPrefs.dateTime(value);
 }
 
 function formatAdminCurrency(amount) {
@@ -379,362 +392,217 @@ function getPlatformIncomeRecords(db) {
   return records;
 }
 
-function renderFinancialPulse(db, incomeRecords) {
-  const months = Number(adminFinanceRange) || 6;
-  const expensesList = db.platformExpenses || [];
-  const isSamplePreview = incomeRecords.length === 0 && expensesList.length === 0;
-  const currentMonth = new Date();
-  const buckets = [];
-  for (let offset = months - 1; offset >= 0; offset -= 1) {
-    const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth() - offset, 1);
-    buckets.push({
-      key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
-      label: date.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }),
-      income: 0,
-      expenses: 0
-    });
-  }
-  const bucketByKey = new Map(buckets.map((bucket) => [bucket.key, bucket]));
-  incomeRecords.forEach((record) => {
-    const date = new Date(record.date);
-    if (Number.isNaN(date.getTime())) return;
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    if (bucketByKey.has(key)) bucketByKey.get(key).income += record.amount;
+function renderSectorMix(db) {
+  const list = document.getElementById('sectorList');
+  if (!list) return;
+  const sectors = {};
+  db.businesses.filter((business) => !business.deleted).forEach((business) => {
+    const name = business.category || 'Not specified';
+    sectors[name] = (sectors[name] || 0) + 1;
   });
-  expensesList.forEach((expense) => {
-    const date = new Date(`${expense.date}T12:00:00`);
-    if (Number.isNaN(date.getTime())) return;
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    if (bucketByKey.has(key)) bucketByKey.get(key).expenses += Number(expense.amount) || 0;
+  const rows = Object.entries(sectors).sort((first, second) => second[1] - first[1]);
+  const total = rows.reduce((sum, [, count]) => sum + count, 0);
+  list.innerHTML = rows.map(([name, count]) => `
+    <li><span>${UI.escapeHtml(name)}</span><b>${count}</b><div class="recovery-bar" aria-hidden="true"><i style="width:${(count / total) * 100}%"></i></div></li>
+  `).join('') || '<li class="admin-activity-empty">Hospitals will appear here once they register.</li>';
+}
+
+function renderOverview(db, totals) {
+  if (!document.getElementById('welcomeTitle')) return;
+  const setText = (id, text) => { document.getElementById(id).textContent = text; };
+  const now = new Date();
+  const hour = AdminPrefs.hour(now);
+  const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  setText('welcomeDate', AdminPrefs.date(now, { weekday: 'long', day: 'numeric', month: 'long' }));
+  setText('welcomeTitle', `Good ${part}, SecondServe`);
+
+  const hospitals = db.businesses.filter((business) => !business.deleted);
+  const verified = hospitals.filter((business) => business.verified).length;
+  const patients = new Set(db.users.filter((user) => user.role === 'CUSTOMER').map((user) => user.id));
+  const booked = new Set(db.bookings.filter((booking) => patients.has(booking.customerId)).map((booking) => booking.customerId)).size;
+  const recovery = getRecoveryTotals(db);
+  AdminUI.setNumber('kpiRecoveredCard', recovery.recovered);
+  [
+    ['hospitals', verified, hospitals.length, verified === hospitals.length ? 'All are verified' : `${verified} verified · ${hospitals.length - verified} to check`],
+    ['patients', booked, patients.size, booked === patients.size ? 'Everyone has booked' : `${booked} have booked · ${patients.size - booked} not yet`],
+    ['bookings', totals.confirmedBookings, db.bookings.length, `Out of ${db.bookings.length} in total`],
+    ['recovered', recovery.recovered, recovery.freed, `Out of ${recovery.freed} freed slots`]
+  ].forEach(([name, some, all, note]) => {
+    const percent = all ? Math.round((some / all) * 100) : 0;
+    setText(`${name}Note`, all ? note : 'Nothing here yet');
+    setText(`${name}RingText`, `${percent}%`);
+    const ring = document.getElementById(`${name}Ring`);
+    ring.style.visibility = percent ? 'visible' : 'hidden';
+    setTimeout(() => { ring.style.strokeDashoffset = 100 - percent; }, 60);
+  });
+}
+
+function renderBookingTrend(db) {
+  const canvas = document.getElementById('bookingTrendChart');
+  if (!canvas) return;
+  document.querySelectorAll('[data-trend-range]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.trendRange) === bookingTrendRange));
+    if (button.dataset.bound) return;
+    button.dataset.bound = 'true';
+    button.addEventListener('click', () => {
+      bookingTrendRange = Number(button.dataset.trendRange);
+      renderBookingTrend(MockBackend.init());
+    });
   });
 
-  if (isSamplePreview) {
-    buckets.forEach((bucket, index) => {
-      const monthsAgo = buckets.length - index - 1;
-      bucket.income = Math.max(8000, 36000 - monthsAgo * 2500);
-      bucket.expenses = Math.max(5000, 22000 - monthsAgo * 1400);
-    });
+  const now = new Date();
+  const monthIndex = (date) => date.getFullYear() * 12 + date.getMonth();
+  const current = monthIndex(now);
+  // Bookings without a usable date cannot be placed in a month.
+  const booked = db.bookings.map((booking) => monthIndex(new Date(booking.createdAt || '')))
+    .filter((month) => month <= current);
+  const first = booked.reduce((earliest, month) => Math.min(earliest, month), current);
+  const length = bookingTrendRange || Math.max(6, current - first + 1);
+  const months = Array.from({ length }, (_, index) => current - length + 1 + index);
+  const values = months.map((month) => booked.filter((item) => item === month).length);
+  const nameOf = (month, options) => new Date(Math.floor(month / 12), month % 12, 1).toLocaleDateString('en-GB', options);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const thisMonth = values[length - 1];
+  const change = thisMonth - booked.filter((item) => item === current - 1).length;
+  const best = Math.max(...values);
+  const before = nameOf(current - 1, { month: 'short' });
+  const setText = (id, text) => { document.getElementById(id).textContent = text; };
+  setText('trendMonth', thisMonth);
+  setText('trendMonthNote', change ? `${change > 0 ? '+' : '−'}${Math.abs(change)} compared with ${before}` : `Same as ${before}`);
+  setText('trendTotal', total);
+  setText('trendTotalNote', `${length} months`);
+  setText('trendAverage', (total / length).toFixed(1).replace('.0', ''));
+  setText('trendBusiest', best ? nameOf(months[values.lastIndexOf(best)], { month: 'short' }) : '–');
+  setText('trendBusiestNote', best ? `${best} ${best === 1 ? 'booking' : 'bookings'}` : 'No bookings yet');
+  canvas.setAttribute('aria-label', `Appointments booked each month: ${months.map((month, i) => `${nameOf(month, { month: 'short', year: 'numeric' })} ${values[i]}`).join(', ')}`);
+
+  if (typeof Chart === 'undefined') return;
+  const labels = months.map((month, index) => nameOf(month, index === 0 || month % 12 === 0 ? { month: 'short', year: '2-digit' } : { month: 'short' }));
+  if (bookingTrendChart) {
+    bookingTrendChart.data.labels = labels;
+    bookingTrendChart.data.datasets[0].data = values;
+    bookingTrendChart.update();
+    return;
   }
-
-  const income = buckets.reduce((sum, item) => sum + item.income, 0);
-  const expenses = buckets.reduce((sum, item) => sum + item.expenses, 0);
-  const net = income - expenses;
-  document.getElementById('financeIncomeLabel').textContent =
-    isSamplePreview ? 'SAMPLE INCOME' : 'REPORTED INCOME';
-  document.getElementById('financeCostsLabel').textContent =
-    isSamplePreview ? 'SAMPLE COSTS' : 'RECORDED COSTS';
-  document.getElementById('financeIncome').textContent = formatAdminCurrency(income);
-  document.getElementById('financeCosts').textContent = formatAdminCurrency(expenses);
-  document.getElementById('financeNet').textContent = formatAdminCurrency(net);
-  document.getElementById('financeNetLabel').textContent = isSamplePreview
-    ? 'Illustrative net result'
-    : net > 0 ? 'Operating profit · before tax' : net < 0 ? 'Operating loss' : 'Break-even';
-  document.getElementById('financePreviewNotice').hidden = !isSamplePreview;
-  document.getElementById('financeDisclaimer').textContent = isSamplePreview
-    ? 'Sample values are for presentation only and are not saved to your platform ledger.'
-    : 'Only customer-confirmed subscription records are counted as income; payment verification and tax accounting are not provided by this demo.';
-
-  const canvas = document.getElementById('platformProfitLossChart');
-  if (!canvas || typeof Chart === 'undefined') return;
-  canvas.setAttribute('aria-label', isSamplePreview
-    ? 'Illustrative sample monthly subscription income, costs and net result'
-    : 'Monthly subscription income, costs and net result');
-  if (adminFinanceChart) adminFinanceChart.destroy();
-
-  const context = canvas.getContext('2d');
-  const incomeGradient = context.createLinearGradient(0, 0, 0, 300);
-  incomeGradient.addColorStop(0, 'rgba(227, 100, 136, 0.2)');
-  incomeGradient.addColorStop(1, 'rgba(227, 100, 136, 0)');
-  const netGradient = context.createLinearGradient(0, 0, 0, 300);
-  netGradient.addColorStop(0, 'rgba(184, 51, 90, 0.1)');
-  netGradient.addColorStop(1, 'rgba(184, 51, 90, 0)');
-  const compactCurrency = (value) => {
-    const amount = Number(value) || 0;
-    if (Math.abs(amount) >= 1000000) return `₹${(amount / 1000000).toFixed(1)}m`;
-    if (Math.abs(amount) >= 1000) return `₹${Math.round(amount / 1000)}k`;
-    return `₹${amount}`;
+  const shade = (stops, vertical) => ({ chart: { ctx, chartArea: area } }) => {
+    if (!area) return stops[0];
+    const fill = vertical ? ctx.createLinearGradient(0, area.top, 0, area.bottom) : ctx.createLinearGradient(area.left, 0, area.right, 0);
+    stops.forEach((stop, index) => fill.addColorStop(index / (stops.length - 1), stop));
+    return fill;
   };
-  adminFinanceChart = new Chart(canvas, {
+  bookingTrendChart = new Chart(canvas, {
     type: 'line',
-    data: {
-      labels: buckets.map((bucket) => bucket.label),
-      datasets: [
-        {
-          type: 'line',
-          label: isSamplePreview ? 'Sample subscription income' : 'Subscription income',
-          data: buckets.map((bucket) => bucket.income),
-          backgroundColor: incomeGradient,
-          borderColor: '#e36488',
-          borderWidth: 3.5,
-          fill: true,
-          tension: 0.42,
-          cubicInterpolationMode: 'monotone',
-          pointRadius: 4,
-          pointHoverRadius: 7,
-          pointBackgroundColor: '#e36488',
-          pointBorderColor: '#fff',
-          pointBorderWidth: 2.5,
-          pointHitRadius: 12,
-          borderJoinStyle: 'round'
-        },
-        {
-          type: 'line',
-          label: isSamplePreview ? 'Sample operating costs' : 'Recorded operating costs',
-          data: buckets.map((bucket) => bucket.expenses),
-          backgroundColor: 'rgba(41, 41, 41, 0.06)',
-          borderColor: '#1e1118',
-          borderWidth: 2.5,
-          borderDash: [7, 5],
-          fill: false,
-          tension: 0.42,
-          cubicInterpolationMode: 'monotone',
-          pointRadius: 3,
-          pointHoverRadius: 7,
-          pointBackgroundColor: '#1e1118',
-          pointBorderColor: '#fff',
-          pointBorderWidth: 2,
-          pointHitRadius: 12,
-          borderJoinStyle: 'round'
-        },
-        {
-          type: 'line',
-          label: isSamplePreview ? 'Sample net result' : 'Net result',
-          data: buckets.map((bucket) => bucket.income - bucket.expenses),
-          borderColor: '#b8335a',
-          backgroundColor: netGradient,
-          fill: false,
-          tension: 0.42,
-          cubicInterpolationMode: 'monotone',
-          borderWidth: 2.5,
-          borderDash: [2, 4],
-          pointRadius: 3,
-          pointHoverRadius: 7,
-          pointBackgroundColor: '#b8335a',
-          pointBorderColor: '#fff',
-          pointBorderWidth: 2.5,
-          pointHitRadius: 12
-        }
-      ]
-    },
+    data: { labels, datasets: [{
+      data: values, cubicInterpolationMode: 'monotone', fill: true, borderWidth: 3,
+      borderColor: shade(['#8F2243', '#C2315C', '#F07598']),
+      backgroundColor: shade(['rgba(232,81,123,.26)', 'rgba(232,81,123,0)'], true),
+      pointRadius: 4.5, pointHoverRadius: 7, pointBackgroundColor: '#fff', pointBorderColor: '#C2315C', pointBorderWidth: 2.5
+    }] },
     options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: { duration: 900, easing: 'easeOutQuart' },
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: {
-          position: 'bottom',
-          align: 'start',
-          labels: {
-            color: '#34434a',
-            usePointStyle: true,
-            pointStyle: 'circle',
-            boxWidth: 9,
-            boxHeight: 9,
-            padding: 22,
-            font: { family: 'Inter, sans-serif', size: 11, weight: '600' }
-          }
-        },
-        tooltip: {
-          backgroundColor: '#17272b',
-          titleColor: '#fff',
-          bodyColor: '#e4eff0',
-          borderColor: 'rgba(184, 51, 90, 0.5)',
-          borderWidth: 1,
-          padding: 12,
-          cornerRadius: 12,
-          displayColors: true,
-          callbacks: {
-            label: (item) => `${item.dataset.label}: ${formatAdminCurrency(item.parsed.y)}`
-          }
-        }
-      },
-      layout: { padding: { top: 14, right: 12, bottom: 0, left: 5 } },
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { displayColors: false, backgroundColor: '#1E1118', padding: 11, cornerRadius: 10,
+        callbacks: { label: ({ parsed }) => `${parsed.y} ${parsed.y === 1 ? 'booking' : 'bookings'}` } } },
       scales: {
-        x: {
-          grid: { display: false },
-          border: { display: false },
-          ticks: {
-            color: '#53636a',
-            maxRotation: 0,
-            padding: 10,
-            font: { family: 'Inter, sans-serif', size: 11, weight: '500' }
-          }
-        },
-        y: {
-          beginAtZero: true,
-          border: { display: false },
-          grid: {
-            color: (gridContext) => gridContext.tick.value === 0
-              ? 'rgba(25, 50, 58, .22)'
-              : 'rgba(25, 50, 58, .08)',
-            drawTicks: false
-          },
-          ticks: {
-            color: '#53636a',
-            padding: 10,
-            maxTicksLimit: 6,
-            callback: (value) => compactCurrency(value),
-            font: { family: 'JetBrains Mono, monospace', size: 10 }
-          }
-        }
+        x: { grid: { display: false }, border: { display: false }, ticks: { color: () => (AdminPrefs.isDark() ? '#D9BFC9' : '#5C434E'), maxRotation: 0, autoSkipPadding: 14 } },
+        y: { beginAtZero: true, suggestedMax: 5, border: { display: false, dash: [4, 5] }, grid: { color: 'rgba(184,51,90,.14)' }, ticks: { color: () => (AdminPrefs.isDark() ? '#D9BFC9' : '#5C434E'), precision: 0, maxTicksLimit: 6 } }
       }
     }
   });
 }
 
-function renderSectorChart(db) {
-  const canvas = document.getElementById('sectorDistributionChart');
-  if (!canvas || typeof Chart === 'undefined') return;
-  const emptyState = document.getElementById('sectorChartEmpty');
-  const categories = {};
-  db.businesses.forEach((business) => {
-    const category = business.category || 'Uncategorized';
-    categories[category] = (categories[category] || 0) + 1;
-  });
+window.addEventListener('secondserve:theme', () => bookingTrendChart?.update());
 
-  if (adminSectorChart) adminSectorChart.destroy();
-  canvas.hidden = db.businesses.length === 0;
-  emptyState.hidden = db.businesses.length > 0;
-  if (db.businesses.length === 0) return;
-  adminSectorChart = new Chart(canvas, {
-    type: 'doughnut',
-    data: {
-      labels: Object.keys(categories),
-      datasets: [{
-        data: Object.values(categories),
-        backgroundColor: ['#b8335a', '#e36488', '#f4b8c8', '#49303b', '#a7f3d0', '#facc78'],
-        borderColor: '#fff',
-        borderWidth: 3,
-        hoverOffset: 8
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      cutout: '68%',
-      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14 } } }
-    }
-  });
+function renderBookingShare(db) {
+  const list = document.getElementById('shareList');
+  if (!list) return;
+  const total = db.bookings.length;
+  const waiting = (id) => db.waitlist.filter((entry) => entry.businessId === id && ['WAITING', 'OFFERED'].includes(entry.status)).length;
+  const rows = db.businesses
+    .map((business) => ({ name: business.name, waiting: waiting(business.id), count: db.bookings.filter((booking) => booking.businessId === business.id).length, deleted: business.deleted }))
+    .filter((row) => row.count || !row.deleted)
+    .sort((one, two) => two.count - one.count);
+  const shown = rows.slice(0, 4);
+  // Smaller hospitals, and bookings whose hospital no longer exists, are grouped together.
+  const rest = total - shown.reduce((sum, row) => sum + row.count, 0);
+  if (rest > 0) shown.push({ name: 'Others', count: rest, waiting: 0 });
+  const colours = ['#A3264E', '#F07598', '#7A5AA6', '#C77D2E', '#A78F9A'];
+  document.getElementById('shareTotal').textContent = total;
+  let start = 0;
+  document.getElementById('shareRing').innerHTML = '<circle class="share-bed" cx="60" cy="60" r="48"/>' + shown.map((row, index) => {
+    const size = total ? (row.count / total) * 100 : 0;
+    const gap = size < 100 ? 0.8 : 0;
+    const arc = size ? `<circle cx="60" cy="60" r="48" pathLength="100" stroke="${colours[index]}" stroke-dasharray="${Math.max(0.4, size - gap)} 100" stroke-dashoffset="${-start}"><title>${UI.escapeHtml(row.name)}: ${row.count}</title></circle>` : '';
+    start += size;
+    return arc;
+  }).join('');
+  list.innerHTML = shown.map((row, index) => `
+    <li><i style="background:${colours[index]}"></i><span title="${UI.escapeHtml(row.name)}">${UI.escapeHtml(row.name)}${row.waiting ? `<small>${row.waiting} waiting</small>` : ''}</span><b>${row.count}</b><em>${total ? Math.round((row.count / total) * 100) : 0}%</em></li>
+  `).join('') || '<li><span>Hospitals will appear here once they register.</span></li>';
 }
+
+// Counts slots, not offers: a slot offered to three patients is still one slot.
+function getRecoveryTotals(db) {
+  const freed = db.slots.filter((slot) => slot.wasCancelled || ['RECOVERING', 'RECOVERED'].includes(slot.status));
+  return { freed: freed.length, recovered: freed.filter((slot) => slot.status === 'RECOVERED').length };
+}
+
+const ADMIN_ACTIVITY_ICONS = {
+  booked: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+  recovered: '<path d="m5 12 5 5L20 7"/>',
+  cancelled: '<path d="M6 6l12 12M18 6 6 18"/>',
+  offer: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+  money: '<path d="M6 4h12M6 9h12M6 4c8 0 8 9 0 9l8 7"/>',
+  joined: '<path d="M4 21V6l8-3 8 3v15M9 21v-5h6v5"/>'
+};
 
 function renderAdminActivity(db, incomeRecords) {
   const container = document.getElementById('adminActivityFeed');
   if (!container) return;
   const activities = [];
+  const add = (kind, title, detail, date) => {
+    const time = new Date(date || '').getTime();
+    // Records without a usable time cannot be placed in the list.
+    if (!Number.isNaN(time)) activities.push({ kind, title, detail, time, hasClock: String(date).includes('T') });
+  };
+  const describe = (record) => [
+    db.users.find((item) => item.id === record.customerId)?.fullName || 'Patient',
+    db.services.find((item) => item.id === record.serviceId)?.name || 'Appointment',
+    db.businesses.find((item) => item.id === record.businessId)?.name || 'Provider'
+  ].join(' · ');
+
   db.bookings.forEach((booking) => {
-    const business = db.businesses.find((item) => item.id === booking.businessId);
-    const customer = db.users.find((item) => item.id === booking.customerId);
-    const service = db.services.find((item) => item.id === booking.serviceId);
-    activities.push({
-      title: booking.status === 'CANCELLED' ? 'Appointment cancelled' : 'Appointment updated',
-      detail: `${customer?.fullName || 'Customer'} · ${service?.name || 'Service'} · ${business?.name || 'Provider'}`,
-      date: booking.createdAt || booking.updatedAt
-    });
+    add(booking.recovered ? 'recovered' : 'booked',
+      booking.recovered ? 'Slot recovered' : 'Appointment booked', describe(booking), booking.createdAt);
+    if (booking.status === 'CANCELLED') add('cancelled', 'Appointment cancelled', describe(booking), booking.cancelledAt);
     if (booking.payment && booking.payment.refundStatus === 'REQUESTED') {
-      activities.push({
-        title: 'Patient refund request',
-        detail: `${formatAdminCurrency(booking.payment.refundAmount || booking.payment.amount)} · ${business?.name || 'Provider'}`,
-        date: booking.payment.refundRequestedAt || booking.updatedAt
-      });
+      add('money', 'Refund requested',
+        `${formatAdminCurrency(booking.payment.refundAmount || booking.payment.amount)} · ${describe(booking)}`,
+        booking.payment.refundRequestedAt || booking.updatedAt);
     }
   });
-  incomeRecords.forEach((record) => activities.push({
-    title: 'Subscription payment reported',
-    detail: `${record.businessName} · ${formatAdminCurrency(record.amount)} · ${record.receiptId}`,
-    date: record.date
-  }));
-  db.businesses.forEach((business) => {
-    if (business.createdAt) activities.push({
-      title: 'Business joined the network',
-      detail: `${business.name} · ${business.category || 'Provider'}`,
-      date: business.createdAt
-    });
-  });
+  db.offers.forEach((offer) => add('offer', 'Priority offer sent', describe(offer), offer.createdAt));
+  incomeRecords.forEach((record) => add('money', 'Subscription payment reported',
+    `${record.businessName} · ${formatAdminCurrency(record.amount)} · ${record.receiptId}`, record.date));
+  db.businesses.forEach((business) => add('joined', 'Hospital joined',
+    `${business.name} · ${business.category || 'Provider'}`, business.createdAt));
 
-  activities.sort((first, second) => new Date(second.date || 0) - new Date(first.date || 0));
-  const latest = activities.slice(0, 6);
-  container.innerHTML = latest.length
-    ? latest.map((item) => {
-        const date = item.date && !Number.isNaN(new Date(item.date).getTime())
-          ? new Date(item.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-          : 'Recent';
-        return `<article class="admin-activity-item"><span class="admin-activity-dot"></span><div><strong>${UI.escapeHtml(item.title)}</strong><p>${UI.escapeHtml(item.detail)}</p></div><time>${date}</time></article>`;
-      }).join('')
-    : '<div class="admin-activity-empty">Activity from connected portals will appear here.</div>';
-}
+  activities.sort((first, second) => second.time - first.time);
+  const today = AdminPrefs.dayKey(new Date());
+  const isToday = (item) => AdminPrefs.dayKey(item.time) === today;
+  const countToday = (kind) => activities.filter((item) => item.kind === kind && isToday(item)).length;
+  document.getElementById('adminToday').innerHTML = activities.some(isToday)
+    ? `<span>Today:</span><span><b>${countToday('booked')}</b> booked</span><span><b>${countToday('cancelled')}</b> cancelled</span><span><b>${countToday('recovered')}</b> recovered</span>`
+    : '<span>Nothing has happened yet today.</span>';
 
-function bindAdminDashboardControls() {
-  const rangeSelect = document.getElementById('adminFinancialRange');
-  if (rangeSelect && !rangeSelect.dataset.bound) {
-    rangeSelect.dataset.bound = 'true';
-    rangeSelect.addEventListener('change', () => {
-      adminFinanceRange = Number(rangeSelect.value) || 6;
-      renderActiveAdminFinance(MockBackend.init());
-    });
-  }
-
-  const expenseDate = document.getElementById('expenseDate');
-  if (expenseDate && !expenseDate.value) expenseDate.value = UI.todayKey();
-  const form = document.getElementById('adminExpenseForm');
-  if (!form || form.dataset.bound) return;
-  form.dataset.bound = 'true';
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const description = document.getElementById('expenseDescription').value.trim();
-    const amount = Number(document.getElementById('expenseAmount').value);
-    const date = document.getElementById('expenseDate').value;
-    if (!description || !Number.isFinite(amount) || amount <= 0 || !date) {
-      UI.showToast('Enter an expense description, a positive amount, and a date.', 'error');
-      return;
-    }
-
-    const latestDb = MockBackend.init();
-    if (!Array.isArray(latestDb.platformExpenses)) latestDb.platformExpenses = [];
-    latestDb.platformExpenses.push({
-      id: Date.now(),
-      description,
-      amount,
-      date,
-      createdBy: Auth.getCurrentUser().id,
-      createdAt: new Date().toISOString()
-    });
-    MockBackend.save(latestDb);
-    form.reset();
-    document.getElementById('expenseDate').value = UI.todayKey();
-    UI.showToast('Operating cost added to the platform ledger.');
-    renderActiveAdminFinance(latestDb);
-  });
-}
-
-function renderExpenseList(db) {
-  const container = document.getElementById('adminExpenseList');
-  if (!container) return;
-  const expenses = (db.platformExpenses || []).slice().sort((first, second) =>
-    new Date(second.date) - new Date(first.date)
-  );
-  document.getElementById('expenseRecordCount').textContent = String(expenses.length);
-  container.innerHTML = expenses.length
-    ? expenses.slice(0, 5).map((expense) => `
-        <div class="expense-row">
-          <div><strong>${UI.escapeHtml(expense.description)}</strong><small>${UI.escapeHtml(expense.date)}</small></div>
-          <div class="expense-row-actions"><b>${formatAdminCurrency(expense.amount)}</b><button type="button" data-remove-expense="${UI.escapeHtml(expense.id)}" aria-label="Remove ${UI.escapeHtml(expense.description)}">×</button></div>
-        </div>
-      `).join('')
-    : '<div class="expense-empty">No operating costs recorded.</div>';
-
-  container.querySelectorAll('[data-remove-expense]').forEach((button) => {
-    button.addEventListener('click', () => {
-      if (!window.confirm('Remove this operating cost from the platform ledger?')) return;
-      const latestDb = MockBackend.init();
-      latestDb.platformExpenses = (latestDb.platformExpenses || []).filter(
-        (expense) => String(expense.id) !== button.dataset.removeExpense
-      );
-      MockBackend.save(latestDb);
-      renderActiveAdminFinance(latestDb);
-      UI.showToast('Operating cost removed from the ledger.');
-    });
-  });
+  let day = '';
+  container.innerHTML = activities.slice(0, 7).map((item) => {
+    const date = new Date(item.time);
+    const label = isToday(item) ? 'Today' : AdminPrefs.date(date, { weekday: 'long', day: 'numeric', month: 'short' });
+    const heading = label === day ? '' : `<p class="admin-day">${label}</p>`;
+    day = label;
+    const clock = item.hasClock ? AdminPrefs.time(date) : '';
+    return `${heading}<article class="admin-activity-item" data-kind="${item.kind}"><span class="admin-activity-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ADMIN_ACTIVITY_ICONS[item.kind]}</svg></span><div><strong>${item.title}</strong><p>${UI.escapeHtml(item.detail)}</p></div><time>${clock}</time></article>`;
+  }).join('') || '<div class="admin-activity-empty">Bookings and recovered slots will appear here.</div>';
 }
 
 /* ==========================================================================
@@ -764,7 +632,7 @@ async function loadDoctorVerificationQueue({ notifyError = true } = {}) {
     document.getElementById('doctorReviewPhone').textContent = doctor.phone || 'Not provided';
     document.getElementById('doctorReviewLicense').textContent = doctor.licenseNumber || 'Not provided';
     document.getElementById('doctorReviewCreated').textContent = doctor.createdAt
-      ? new Date(doctor.createdAt).toLocaleString()
+      ? AdminPrefs.dateTime(doctor.createdAt)
       : 'Not available';
     document.getElementById('doctorReviewNextStep').textContent =
       doctor.status === 'PENDING_APPROVAL'
@@ -876,6 +744,7 @@ function renderAdminBusinesses(db) {
         biz.verified = true;
         biz.status = 'VERIFIED';
         MockBackend.save(db);
+        AdminAccount.log('BUSINESS_VERIFIED', biz.name);
         UI.showToast(`${biz.name} verified.`);
         renderAdminBusinesses(db);
       }
@@ -901,20 +770,34 @@ function renderAdminBusinesses(db) {
       business.deleted = true;
       business.status = 'REMOVED';
       MockBackend.save(latestDb);
+      AdminAccount.log('BUSINESS_REMOVED', business.name);
       UI.showToast(`${business.name} was removed from the provider directory.`);
       renderAdminBusinesses(latestDb);
     });
   });
 
   tbody.querySelectorAll('[data-revoke-biz]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const biz = db.businesses.find((b) => b.id === Number(btn.dataset.revokeBiz));
+    btn.addEventListener('click', async () => {
+      const id = Number(btn.dataset.revokeBiz);
+      const name = db.businesses.find((b) => b.id === id)?.name;
+      if (!name || !await UI.confirmDialog({
+        title: 'Remove verification?',
+        message: `${name} will go back to pending review.`,
+        confirmText: 'Remove verification',
+        cancelText: 'Keep verified',
+        tone: 'danger',
+        eyebrowText: 'SECONDSERVE · CLINIC VERIFICATION',
+        noteText: 'You can verify this clinic again at any time.'
+      })) return;
+      const latestDb = MockBackend.init();
+      const biz = latestDb.businesses.find((b) => b.id === id);
       if (biz) {
         biz.verified = false;
         biz.status = 'PENDING';
-        MockBackend.save(db);
+        MockBackend.save(latestDb);
+        AdminAccount.log('BUSINESS_UNVERIFIED', biz.name);
         UI.showToast(`${biz.name} set to pending review.`, 'error');
-        renderAdminBusinesses(db);
+        renderAdminBusinesses(latestDb);
       }
     });
   });
@@ -1117,23 +1000,6 @@ async function loadAdminDoctorAccounts() {
             backendAuth.email.toLowerCase() !== adminUser.email.toLowerCase()) {
           throw new Error('The secure account does not match this platform administrator.');
         }
-        const localState = MockBackend.init();
-        const localAdmin = localState.users.find((item) =>
-          item.id === localState.adminUserId && item.role === 'ADMIN'
-        );
-        if (!localAdmin) {
-          throw new Error('The local administrator record could not be found.');
-        }
-        const passwordRecord = await hashAdminPassword(password);
-        localAdmin.passwordHash = passwordRecord.hash;
-        localAdmin.passwordSalt = passwordRecord.salt;
-        const cloudSaved = await MockBackend.save(localState);
-        if (!cloudSaved) {
-          const syncMessage = pendingDoctorDeleteId === null
-            ? 'Secure admin access is reconnected. Firebase profile sync failed, but this admin session can continue.'
-            : 'Secure admin access is reconnected. Firebase profile sync failed; the pending deletion will now retry.';
-          UI.showToast(syncMessage, 'error');
-        }
         Auth.saveSession({ ...adminUser, backendUserId: backendAuth.userId }, backendAuth.token);
         passwordInput.value = '';
         recoveryForm.hidden = true;
@@ -1146,7 +1012,7 @@ async function loadAdminDoctorAccounts() {
         }
       } catch (error) {
         message.textContent = error.status === 401
-          ? 'The backend does not recognize this password. Update SECOND_SERVE_ADMIN_PASSWORD on the backend, restart it, then retry with that password.'
+          ? 'This password is not correct. Use the password you sign in with.'
           : error.message;
         message.hidden = false;
       } finally {
@@ -1233,13 +1099,27 @@ function renderAdminUsers(db) {
     .join('');
 
   tbody.querySelectorAll('[data-toggle-user]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = db.users.find((u) => u.id === Number(btn.dataset.toggleUser));
+    btn.addEventListener('click', async () => {
+      const id = Number(btn.dataset.toggleUser);
+      const current = db.users.find((u) => u.id === id);
+      if (!current) return;
+      if (current.status === 'ACTIVE' && !await UI.confirmDialog({
+        title: 'Suspend this customer?',
+        message: `${current.fullName} will not be able to sign in or book.`,
+        confirmText: 'Suspend',
+        cancelText: 'Keep active',
+        tone: 'danger',
+        eyebrowText: 'SECONDSERVE · CUSTOMER ACCESS',
+        noteText: 'Their bookings are kept, and you can reactivate the account at any time.'
+      })) return;
+      const latestDb = MockBackend.init();
+      const target = latestDb.users.find((u) => u.id === id);
       if (target) {
-        target.status = target.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-        MockBackend.save(db);
+        target.status = current.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+        MockBackend.save(latestDb);
+        AdminAccount.log(target.status === 'ACTIVE' ? 'CUSTOMER_RESTORED' : 'CUSTOMER_SUSPENDED', target.fullName);
         UI.showToast(`User ${target.fullName} is now ${target.status}.`);
-        renderAdminUsers(db);
+        renderAdminUsers(latestDb);
       }
     });
   });
@@ -1253,6 +1133,11 @@ function renderAdminReports(db) {
   const complaintsBody = document.getElementById('adminComplaintsBody');
   const paymentsBody = document.getElementById('adminPaymentsBody');
   const supportBody = document.getElementById('adminSupportTicketsBody');
+
+  AdminUI.setTabCount('disputes', (db.complaints || []).filter((item) => item.status === 'OPEN').length);
+  AdminUI.setTabCount('payments', db.bookings.filter((item) => item.payment).length);
+  AdminUI.setTabCount('support', (db.supportTickets || []).filter((item) => item.status !== 'RESOLVED').length);
+  AdminUI.setTabCount('ledger', db.slots.length);
 
   if (supportBody) {
     const tickets = (db.supportTickets || []).slice().sort((first, second) =>
@@ -1285,6 +1170,7 @@ function renderAdminReports(db) {
         }
         ticket.status = button.dataset.nextStatus;
         ticket.updatedAt = new Date().toISOString();
+        AdminAccount.log('SUPPORT_UPDATED', ticket.businessName || 'Hospital');
         const cloudConfigured = FirebaseBridge.init();
         const cloudSaved = await MockBackend.save(db);
         const successMessage = ticket.status === 'RESOLVED'
@@ -1322,7 +1208,7 @@ function renderAdminReports(db) {
               <td><strong>${UI.escapeHtml(business?.name || 'Provider')}</strong><div style="font-size:12px;color:var(--color-text-secondary);">${UI.escapeHtml(service?.name || 'Appointment')}</div></td>
               <td class="mono-num">${formatAdminCurrency(payment.amount)}</td>
               <td><span class="badge ${statusClass}">${status}</span>${refundPending ? `<div style="font-size:11px;color:var(--color-text-secondary);margin-top:4px;">Refund requested: ${formatAdminCurrency(payment.refundAmount || payment.amount)}</div>` : ''}</td>
-              <td class="mono-num">${UI.escapeHtml(payment.refundRequestedAt || payment.customerConfirmedAt || '—')}</td>
+              <td class="mono-num">${UI.escapeHtml(adminMoment(payment.refundRequestedAt || payment.customerConfirmedAt))}</td>
             </tr>
           `;
         }).join('')
@@ -1339,12 +1225,12 @@ function renderAdminReports(db) {
             <td class="mono-num">#${s.id}</td>
             <td><strong>${UI.escapeHtml(biz?.name || 'Business')}</strong></td>
             <td>${UI.escapeHtml(srv?.name || 'Service')}</td>
-            <td class="mono-num">${s.slotDate} · ${s.startTime}</td>
+            <td class="mono-num">${AdminPrefs.calendarDay(s.slotDate)} · ${s.startTime}</td>
             <td><span class="badge ${s.status === 'RECOVERED' ? 'badge-lime' : 'badge-neutral'}">${s.status}</span></td>
           </tr>
         `;
       })
-      .join('');
+      .join('') || '<tr><td colspan="5" class="empty-state">No appointment slots have been created yet.</td></tr>';
   }
 
   if (complaintsBody) {
@@ -1366,7 +1252,7 @@ function renderAdminReports(db) {
         </tr>
       `
       )
-      .join('');
+      .join('') || '<tr><td colspan="5" class="empty-state">No disputes have been reported.</td></tr>';
 
     complaintsBody.querySelectorAll('[data-resolve-complaint]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1374,6 +1260,7 @@ function renderAdminReports(db) {
         if (comp) {
           comp.status = 'RESOLVED';
           MockBackend.save(db);
+          AdminAccount.log('DISPUTE_RESOLVED', comp.reporterName);
           UI.showToast('Complaint marked as resolved.');
           renderAdminReports(db);
         }

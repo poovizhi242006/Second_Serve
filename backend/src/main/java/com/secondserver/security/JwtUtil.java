@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Date;
 
 @Component
@@ -23,10 +24,16 @@ public class JwtUtil {
     }
 
     public String generateToken(String email, String role, Long userId) {
+        return generateToken(email, role, userId, null);
+    }
+
+    /** The session id lets the server end one admin sign-in before its token expires. */
+    public String generateToken(String email, String role, Long userId, String sessionId) {
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
                 .claim("userId", userId)
+                .claim("sid", sessionId)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(getSigningKey())
@@ -39,6 +46,10 @@ public class JwtUtil {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    public Duration lifetime() {
+        return Duration.ofMillis(expirationMs);
     }
 
     public String extractEmail(String token) {

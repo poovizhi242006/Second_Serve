@@ -1,5 +1,6 @@
 package com.secondserver.security;
 
+import com.secondserver.service.AdminAccountService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -20,6 +21,7 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final AdminAccountService adminAccountService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -33,12 +35,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 Claims claims = jwtUtil.extractAllClaims(token);
                 String email = claims.getSubject();
                 String role = claims.get("role", String.class);
+                String sessionId = claims.get("sid", String.class);
+                // Admin access also needs a sign-in that has not been ended from the account page.
+                if ("ADMIN".equals(role) && !adminAccountService.isSessionOpen(sessionId)) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
 
                 var auth = new UsernamePasswordAuthenticationToken(
                         email,
                         null,
                         List.of(new SimpleGrantedAuthority("ROLE_" + role))
                 );
+                auth.setDetails(sessionId);
                 SecurityContextHolder.getContext().setAuthentication(auth);
             }
         }

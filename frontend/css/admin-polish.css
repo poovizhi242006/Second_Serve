@@ -1,0 +1,106 @@
+/* Admin portal only: smooth page changes, loading states, list tools and phone layout.
+   Colours, fonts and spacing come from variables.css. */
+
+/* Moving between admin pages: the menu stays still and the page content fades. */
+@view-transition { navigation: auto; }
+body[data-page^="admin-"] .sidebar { view-transition-name: admin-menu; }
+::view-transition-group(admin-menu) { z-index: 2; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; animation-timing-function: ease-out; }
+
+body[data-page^="admin-"] .main-workspace > * { animation: adminRise 420ms var(--ease-out-expo) backwards; }
+body[data-page^="admin-"] .main-workspace > :nth-child(2) { animation-delay: 50ms; }
+body[data-page^="admin-"] .main-workspace > :nth-child(3) { animation-delay: 100ms; }
+body[data-page^="admin-"] .main-workspace > :nth-child(n+4) { animation-delay: 150ms; }
+@keyframes adminRise { from { opacity: 0; transform: translateY(12px); } }
+
+/* A thin line while the latest cloud data is fetched. */
+.admin-sync { position: fixed; inset: 0 0 auto 0; z-index: 300; height: 3px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity var(--transition-base); }
+.admin-sync::after { content: ''; display: block; width: 40%; height: 100%; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--color-lime-bright), var(--color-coral)); animation: adminSync 1.1s ease-in-out infinite; }
+.is-syncing .admin-sync { opacity: 1; }
+@keyframes adminSync { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+/* Placeholders until the first numbers and rows arrive. */
+body[data-page^="admin-"]:not(.is-ready) .admin-kpi strong,
+body[data-page^="admin-"]:not(.is-ready) .finance-metrics strong {
+  width: 84px; border-radius: 8px; color: transparent;
+  background: linear-gradient(90deg, rgba(227,100,136,.10), rgba(227,100,136,.24), rgba(227,100,136,.10)) 0 0 / 200% 100%;
+  animation: adminShimmer 1.2s linear infinite;
+}
+body[data-page^="admin-"]:not(.is-ready) .data-table tbody:empty::after {
+  content: ''; display: block; height: 150px; margin: 14px; border-radius: 12px;
+  background: linear-gradient(90deg, rgba(227,100,136,.06), rgba(227,100,136,.15), rgba(227,100,136,.06)) 0 0 / 200% 100%;
+  animation: adminShimmer 1.2s linear infinite;
+}
+@keyframes adminShimmer { to { background-position: -200% 0; } }
+
+/* Menu */
+body[data-page^="admin-"] .user-meta strong { white-space: normal; line-height: 1.3; }
+body[data-page^="admin-"] .nav-item:active,
+body[data-page^="admin-"] .main-workspace .btn:active { transform: scale(.98); }
+body[data-page^="admin-"] :is(a, button, input, select):focus-visible { outline: 2px solid var(--color-lime); outline-offset: 2px; }
+
+/* Dashboard numbers open the page they describe. */
+.admin-kpi small .kpi-inline { display: inline; color: inherit; font: inherit; letter-spacing: 0; }
+.admin-kpi-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.admin-kpi-link { color: inherit; }
+.admin-kpi:has(.admin-kpi-link)::after { content: '→'; position: absolute; top: 16px; right: 18px; color: var(--color-coral); font-weight: 700; opacity: 0; transform: translateX(-6px); transition: opacity var(--transition-fast), transform var(--transition-fast); }
+.admin-kpi:is(:hover, :focus-within):has(.admin-kpi-link)::after { opacity: 1; transform: none; }
+
+/* Search and filters above a list */
+.admin-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 16px; }
+.admin-search { position: relative; flex: 1 1 240px; max-width: 380px; }
+.admin-search svg { position: absolute; top: 50%; left: 13px; width: 16px; height: 16px; color: var(--color-text-muted); transform: translateY(-50%); pointer-events: none; }
+.admin-search input { width: 100%; min-height: 42px; padding: 9px 14px 9px 38px; border: 1.5px solid var(--color-border); border-radius: 12px; background: #fff; color: var(--color-text); font: 500 .84rem var(--font-sans); transition: border-color var(--transition-fast), box-shadow var(--transition-fast); }
+.admin-search input:focus { outline: none; border-color: var(--color-coral); box-shadow: var(--focus-ring); }
+.admin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-chips button, .admin-tabs button { min-height: 36px; padding: 6px 14px; border: 1px solid var(--color-border); border-radius: 999px; background: rgba(255,255,255,.8); color: var(--color-text-secondary); font-size: .78rem; font-weight: 600; transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast); }
+.admin-chips button:hover, .admin-tabs button:hover { border-color: var(--color-lime); color: var(--color-coral); }
+.admin-chips button[aria-pressed="true"], .admin-tabs button[aria-selected="true"] { border-color: #A62850; background: #A62850; color: #fff; }
+.admin-count { margin-left: auto; color: var(--color-text-muted); font: 600 .72rem var(--font-mono); }
+.admin-no-match { padding: 26px 12px; color: var(--color-text-muted); font-size: .84rem; text-align: center; }
+
+/* Audit & Disputes sections */
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.admin-tabs button { min-height: 42px; padding: 8px 17px; font-size: .82rem; }
+.admin-tabs b { margin-left: 6px; font: 700 .72rem var(--font-mono); opacity: .8; }
+[role="tabpanel"]:not([hidden]) { animation: adminRise 320ms var(--ease-out-expo) backwards; }
+
+/* Finance: nothing recorded yet */
+.finance-chart-wrap.is-empty canvas { opacity: .35; }
+.finance-empty { position: absolute; inset: 0; display: grid; place-content: center; padding: 20px; color: var(--color-text-secondary); font-size: .82rem; text-align: center; }
+.finance-empty strong { display: block; margin-bottom: 4px; color: var(--color-navy); font: 700 .98rem var(--font-display); }
+.finance-empty[hidden] { display: none; }
+
+/* Reset lives at the end of the page and has to be typed. */
+.admin-danger { margin-top: 24px; border: 1px solid var(--color-border-strong); border-radius: 16px; background: rgba(255,255,255,.6); }
+.admin-danger summary { padding: 15px 20px; color: var(--color-text-secondary); font-size: .82rem; font-weight: 600; cursor: pointer; }
+.admin-danger > div { padding: 0 20px 20px; }
+.admin-danger p { max-width: 640px; margin-bottom: 12px; color: var(--color-text-secondary); font-size: .82rem; line-height: 1.55; }
+.admin-danger label { display: block; margin-bottom: 6px; font-size: .76rem; font-weight: 700; }
+.admin-danger-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin-danger-row input { width: 170px; min-height: 40px; padding: 8px 12px; border: 1.5px solid var(--color-border-strong); border-radius: 10px; background: #fff; }
+.admin-danger button:disabled { opacity: .45; cursor: not-allowed; }
+
+@media (max-width: 900px) {
+  body[data-page^="admin-"] .sidebar { position: sticky; top: 0; bottom: auto; overflow: visible; }
+  body[data-page^="admin-"] .sidebar > div:first-child { display: block; }
+  body[data-page^="admin-"] .sidebar .brand-logo { margin-bottom: 10px; }
+  body[data-page^="admin-"] .sidebar-footer { position: absolute; top: 12px; right: 16px; display: block; margin: 0; padding: 0; border: 0; }
+  body[data-page^="admin-"] .sidebar-footer .user-chip { display: none; }
+  body[data-page^="admin-"] .btn-logout { width: auto; min-height: 38px; padding: 7px 15px; }
+  body[data-page^="admin-"] .sidebar-nav { scroll-behavior: smooth; }
+}
+
+@media (max-width: 700px) {
+  /* Each table row becomes a readable card. */
+  body[data-page^="admin-"] .data-table, body[data-page^="admin-"] .data-table tbody,
+  body[data-page^="admin-"] .data-table tr, body[data-page^="admin-"] .data-table td { display: block; width: 100%; min-width: 0; }
+  body[data-page^="admin-"] .data-table thead { display: none; }
+  body[data-page^="admin-"] .data-table tr { padding: 12px 4px; border-bottom: 1px solid var(--color-border); }
+  body[data-page^="admin-"] .data-table tr[hidden] { display: none; }
+  body[data-page^="admin-"] .data-table td { padding: 7px 10px; border: 0; overflow-wrap: anywhere; }
+  body[data-page^="admin-"] .data-table td[data-label]::before { content: attr(data-label); position: absolute; top: 9px; left: 10px; width: 104px; color: var(--color-text-muted); font: 700 .62rem var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+  body[data-page^="admin-"] .data-table td[data-label] { position: relative; min-height: 32px; padding-left: 124px; }
+  .admin-search { max-width: none; flex-basis: 100%; }
+  .admin-chips button, .admin-tabs button { min-height: 42px; }
+}

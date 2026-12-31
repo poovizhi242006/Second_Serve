@@ -20,4 +20,6 @@ public class AuthResponse {
     private Long businessId;
     private String department;
     private boolean forcePasswordChange;
+    /** True when this server alone checks the admin password, so no other copy of it is needed. */
+    private boolean serverManagedPassword;
 }

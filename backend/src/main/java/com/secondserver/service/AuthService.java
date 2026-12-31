@@ -36,6 +36,7 @@ public class AuthService {
     private final DoctorInvitationRepository invitationRepository;
     private final DemoMode demoMode;
     private final GoogleIdentityService googleIdentityService;
+    private final AdminAccountService adminAccountService;
 
     public AuthResponse register(RegisterRequest request) {
         if (request.getRole() == Role.ADMIN || request.getRole() == Role.DOCTOR) {
@@ -68,29 +69,30 @@ public class AuthService {
         return toResponse(saved, token);
     }
 
-    public AuthResponse login(LoginRequest request) {
+    public AuthResponse login(LoginRequest request, ClientDevice client) {
         User user = userRepository.findByEmail(request.getEmail().trim().toLowerCase())
                 .orElseThrow(() -> new BadCredentialsException("Invalid email or password."));
 
         if (!user.isActive() || user.getPasswordHash() == null ||
                 !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            if (user.getRole() == Role.ADMIN && user.isActive()) adminAccountService.recordFailedSignIn(user, client);
             throw new BadCredentialsException("Invalid email or password.");
         }
 
-        return openSession(user);
+        return openSession(user, client);
     }
 
     /** Google proves the email; the account, its role and its access rules still come from our records. */
-    public AuthResponse loginWithGoogle(String idToken) {
+    public AuthResponse loginWithGoogle(String idToken, ClientDevice client) {
         String email = googleIdentityService.verifiedEmail(idToken);
         User user = userRepository.findByEmail(email)
                 .filter(User::isActive)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "No active SecondServe account uses " + email + ". Create the account first, or choose the Google account for your registered email."));
-        return openSession(user);
+        return openSession(user, client);
     }
 
-    private AuthResponse openSession(User user) {
+    private AuthResponse openSession(User user, ClientDevice client) {
         if (user.getRole() == Role.DOCTOR) {
             User business = user.getBusinessId() == null
                     ? null
@@ -101,7 +103,10 @@ public class AuthService {
             }
         }
 
-        String token = jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getId());
+        String sessionId = user.getRole() == Role.ADMIN
+                ? adminAccountService.openSession(user, client, jwtUtil.lifetime())
+                : null;
+        String token = jwtUtil.generateToken(user.getEmail(), user.getRole().name(), user.getId(), sessionId);
         return toResponse(user, token);
     }
 
@@ -169,6 +174,7 @@ public class AuthService {
                 .businessId(user.getBusinessId())
                 .department(user.getDepartment())
                 .forcePasswordChange(user.isForcePasswordChange())
+                .serverManagedPassword(user.getRole() == Role.ADMIN)
                 .build();
     }
 

@@ -7,170 +7,168 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../../css/variables.css?v=9edd84a9" />
-  <link rel="stylesheet" href="../../css/reset.css?v=9edd84a9" />
-  <link rel="stylesheet" href="../../css/components.css?v=9edd84a9" />
-  <link rel="stylesheet" href="../../css/dashboard.css?v=9edd84a9" />
-  <link rel="stylesheet" href="../../css/admin.css?v=9edd84a9" />
+  <script src="../../js/admin-prefs.js?v=3ecd8883"></script>
+  <link rel="stylesheet" href="../../css/variables.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/reset.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/components.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/dashboard.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin-polish.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin-shell.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin-dashboard.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin-dark.css?v=3ecd8883" />
+  <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body data-page="admin-dashboard">
   <div class="app-shell">
     <aside class="sidebar">
       <div>
-        <a href="../../index.html" class="brand-logo">
-          <span class="brand-mark">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-              <path d="M16 16h5v5" />
-            </svg>
-          </span>
+        <a href="dashboard.html" class="brand-logo">
+          <span class="brand-mark" aria-hidden="true"><svg class="brand-s" viewBox="4 0 56 64" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path stroke="#fff" d="M50 11H24a10.5 10.5 0 0 0 0 21h3" /><path stroke="#FFC2D2" d="M14 53h26a10.5 10.5 0 0 0 0-21h-3" /></svg></span>
           <span>SecondServe</span>
         </a>
 
-        <nav class="sidebar-nav" aria-label="Platform administration">
-          <span class="sidebar-label">Platform Admin</span>
+        <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="adminMenu">
+          <span class="menu-lines" aria-hidden="true"></span><span class="menu-word">Menu</span>
+        </button>
+        <nav class="sidebar-nav" id="adminMenu" aria-label="Platform administration">
+          <span class="sidebar-label">Overview</span>
           <a href="dashboard.html" class="nav-item is-active" aria-current="page">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>
             <span>Platform Telemetry</span>
           </a>
+          <span class="sidebar-label">Manage</span>
           <a href="businesses.html" class="nav-item">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <span>Business Verification</span>
-          </a>
-          <a href="subscriptions.html" class="nav-item">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-            <span>Hospital Subscriptions</span>
-          </a>
-          <a href="recovery-rules.html" class="nav-item">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <span>Recovery Rules Studio</span>
-          </a>
-          <a href="revenue-reports.html" class="nav-item">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            <span>Revenue &amp; Reports</span>
-          </a>
-          <a href="users.html" class="nav-item">
-            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span>Customer Directory</span>
           </a>
           <a href="doctors.html" class="nav-item">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><path d="M12 11v10M7 16h10"/></svg>
             <span>Doctor Accounts</span>
           </a>
+          <a href="users.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Customer Directory</span>
+          </a>
+          <a href="subscriptions.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            <span>Hospital Subscriptions</span>
+          </a>
+          <span class="sidebar-label">Reports and rules</span>
           <a href="reports.html" class="nav-item">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             <span>Audit &amp; Disputes</span>
           </a>
+          <a href="recovery-rules.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Recovery Rules Studio</span>
+          </a>
+          <span class="sidebar-label">Account</span>
+          <a href="profile.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            <span>My Profile</span>
+          </a>
         </nav>
       </div>
       <div class="sidebar-footer">
-        <div class="user-chip">
-          <div class="user-avatar">AD</div>
+        <a class="user-chip" href="profile.html" aria-label="Open my profile">
+          <div class="user-avatar" id="adminAvatar">AD</div>
           <div class="user-meta">
             <strong id="adminUserName">Administrator</strong>
             <span>Platform administration</span>
           </div>
-        </div>
+        </a>
         <button type="button" class="btn-logout" id="logoutBtn">Sign Out</button>
       </div>
     </aside>
 
     <main class="main-workspace">
-      <div class="page-header admin-page-heading">
+      <section class="welcome">
         <div>
-          <span class="admin-eyebrow">SECONDSERVE · OPERATIONS INTELLIGENCE</span>
-          <h1>Platform command center</h1>
-          <p>One live view across providers, patients, appointments, subscriptions, and service health.</p>
+          <span class="welcome-date" id="welcomeDate"></span>
+          <h1 id="welcomeTitle">Welcome, SecondServe</h1>
+          <p>Here is how your hospitals, patients and recovered slots are doing.</p>
+          <div class="welcome-actions">
+            <a class="welcome-main" href="doctors.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a5 5 0 0 1 5-5h4M18 14v6M15 17h6"/></svg> Add doctor</a>
+            <a href="businesses.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></svg> Verify clinics</a>
+          </div>
         </div>
-        <div class="admin-heading-actions">
-          <span class="admin-live-pill"><span></span> LIVE PLATFORM DATA</span>
-          <button type="button" class="btn btn-outline btn-sm" id="resetDemoStateBtn">Reset Demo Data</button>
+        <section class="welcome-attention" id="adminAttention" aria-label="Needs your attention"><strong>Needs your attention</strong></section>
+      </section>
+
+      <section class="over-cards" aria-label="Key numbers">
+        <article class="over-card">
+          <span class="over-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V6l8-3 8 3v15M9 21v-5h6v5M12 7v5M9.5 9.5h5"/></svg></span><a class="over-label" href="businesses.html">Hospitals</a>
+          <strong id="kpiTotalBusinesses">0</strong><small id="hospitalsNote"></small>
+          <div class="over-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle id="hospitalsRing" class="over-ring-value" cx="24" cy="24" r="20" pathLength="100"/></svg><b id="hospitalsRingText">0%</b></div>
+        </article>
+        <article class="over-card">
+          <span class="over-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 4.2a4 4 0 0 1 0 7.6M22 21v-1a5 5 0 0 0-3.5-4.8"/></svg></span><a class="over-label" href="users.html">Patients</a>
+          <strong id="kpiTotalCustomers">0</strong><small id="patientsNote"></small>
+          <div class="over-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle id="patientsRing" class="over-ring-value" cx="24" cy="24" r="20" pathLength="100"/></svg><b id="patientsRingText">0%</b></div>
+        </article>
+        <article class="over-card">
+          <span class="over-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M9 15l2 2 4-4"/></svg></span><a class="over-label" href="reports.html#ledger">Confirmed bookings</a>
+          <strong id="kpiConfirmedBookings">0</strong><small id="bookingsNote"></small>
+          <div class="over-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle id="bookingsRing" class="over-ring-value" cx="24" cy="24" r="20" pathLength="100"/></svg><b id="bookingsRingText">0%</b></div>
+        </article>
+        <article class="over-card">
+          <span class="over-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg></span><a class="over-label" href="reports.html#ledger">Slots recovered</a>
+          <strong id="kpiRecoveredCard">0</strong><small id="recoveredNote"></small>
+          <div class="over-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><circle id="recoveredRing" class="over-ring-value" cx="24" cy="24" r="20" pathLength="100"/></svg><b id="recoveredRingText">0%</b></div>
+        </article>
+      </section>
+
+      <div class="insight-grid">
+        <section class="panel-card insight-trend" aria-labelledby="trendTitle">
+          <h2 id="trendTitle">Booking trend</h2>
+          <p class="insight-sub">Appointments booked each month. Point at the line for details.</p>
+          <div class="insight-range" role="group" aria-label="Period">
+            <button type="button" data-trend-range="6" aria-pressed="true">6 months</button><button type="button" data-trend-range="12" aria-pressed="false">12 months</button><button type="button" data-trend-range="0" aria-pressed="false">All time</button>
+          </div>
+          <div class="insight-chart"><canvas id="bookingTrendChart" role="img" aria-label="Appointments booked each month"></canvas></div>
+          <dl class="insight-stats">
+            <div class="is-main"><dt>This month</dt><dd id="trendMonth">0</dd><dd id="trendMonthNote"></dd></div>
+            <div><dt>In this period</dt><dd id="trendTotal">0</dd><dd id="trendTotalNote"></dd></div>
+            <div><dt>Monthly average</dt><dd id="trendAverage">0</dd><dd>per month</dd></div>
+            <div><dt>Busiest month</dt><dd id="trendBusiest">–</dd><dd id="trendBusiestNote"></dd></div>
+          </dl>
+        </section>
+
+        <div class="insight-side">
+          <section class="panel-card" aria-labelledby="shareTitle">
+            <header class="insight-head"><h2 id="shareTitle">Bookings by hospital</h2><a href="businesses.html">View all →</a></header>
+            <p class="insight-sub">Share of all bookings, including cancelled ones.</p>
+            <div class="share">
+              <div class="share-ring"><svg viewBox="0 0 120 120" aria-hidden="true" id="shareRing"></svg><div><strong id="shareTotal">0</strong><span>bookings</span></div></div>
+              <ul id="shareList"></ul>
+            </div>
+          </section>
+          <section class="panel-card quick" aria-labelledby="quickTitle">
+            <h2 id="quickTitle">Quick actions</h2>
+            <a class="quick-main" href="doctors.html"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4"/><path d="M3 21v-1a5 5 0 0 1 5-5h4M18 14v6M15 17h6"/></svg></span><div><strong>Add a doctor account</strong><small>Create the login for a hospital's doctor</small></div><i aria-hidden="true">→</i></a>
+            <div class="quick-pair"><a href="subscriptions.html"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><strong>Assign a plan</strong></a><a href="recovery-rules.html"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><strong>Recovery rules</strong></a></div>
+          </section>
         </div>
       </div>
 
-      <section class="admin-kpi-grid" aria-label="Platform health">
-        <article class="admin-kpi"><span>BUSINESS NETWORK</span><strong id="kpiTotalBusinesses">0</strong><small>All registered providers</small></article>
-        <article class="admin-kpi"><span>PATIENT ACCOUNTS</span><strong id="kpiTotalCustomers">0</strong><small>All registered customers</small></article>
-        <article class="admin-kpi"><span>CONFIRMED BOOKINGS</span><strong id="kpiConfirmedBookings">0</strong><small>Across every provider</small></article>
-        <article class="admin-kpi admin-kpi-accent"><span>SLOT RECOVERY RATE</span><strong id="kpiRecoveryRate">0%</strong><small><span id="kpiPlatformRecovered">0</span> slots recovered</small></article>
-        <article class="admin-kpi"><span>REPORTED SUBSCRIPTION INCOME</span><strong id="kpiPlatformRevenue">₹0</strong><small>Customer-confirmed, not bank-verified</small></article>
-        <article class="admin-kpi admin-kpi-alert"><span>REFUND REQUESTS</span><strong id="kpiRefundRequests">0</strong><small>Awaiting provider processing</small></article>
-      </section>
-
-      <section class="admin-finance-section" aria-labelledby="profitLossTitle">
-        <div class="admin-section-heading">
-          <div>
-            <span class="admin-eyebrow">FINANCE PULSE · SUBSCRIPTION LEDGER</span>
-            <h2 id="profitLossTitle">Profit &amp; loss observatory</h2>
-            <p>Platform subscription receipts minus operating costs you record here.</p>
-          </div>
-          <label class="admin-range-label" for="adminFinancialRange">PERIOD
-            <select id="adminFinancialRange">
-              <option value="3">Last 3 months</option>
-              <option value="6" selected>Last 6 months</option>
-              <option value="12">Last 12 months</option>
-            </select>
-          </label>
-        </div>
-
-        <div class="admin-finance-grid">
-          <div class="finance-chart-card">
-            <div class="finance-metrics">
-              <div><span id="financeIncomeLabel">REPORTED INCOME</span><strong id="financeIncome">₹0</strong></div>
-              <div><span id="financeCostsLabel">RECORDED COSTS</span><strong id="financeCosts">₹0</strong></div>
-              <div class="finance-net"><span>NET RESULT</span><strong id="financeNet">₹0</strong><small id="financeNetLabel">Break-even</small></div>
-            </div>
-            <p id="financePreviewNotice" class="finance-preview-notice" hidden>Illustrative sample data only — not actual platform revenue or costs.</p>
-            <div class="finance-chart-heading">
-              <div><strong>Monthly cashflow</strong><span>Income, operating costs and net result</span></div>
-              <span class="finance-chart-unit">INR · MONTHLY</span>
-            </div>
-            <div class="finance-chart-wrap"><canvas id="platformProfitLossChart" aria-label="Monthly subscription income, costs and net result"></canvas></div>
-            <p id="financeDisclaimer" class="finance-disclaimer">Only customer-confirmed subscription records are counted as income; payment verification and tax accounting are not provided by this demo.</p>
-          </div>
-
-          <aside class="cost-desk">
-            <span class="admin-eyebrow">COST CONTROL</span>
-            <h3>Record an operating cost</h3>
-            <p>Log a real platform expense to make the net result meaningful.</p>
-            <form id="adminExpenseForm">
-              <label for="expenseDescription">Expense description</label>
-              <input id="expenseDescription" type="text" maxlength="80" placeholder="Hosting, support, tools…" required />
-              <div class="expense-input-row">
-                <div><label for="expenseAmount">Amount (₹)</label><input id="expenseAmount" type="number" min="1" step="0.01" required /></div>
-                <div><label for="expenseDate">Date</label><input id="expenseDate" type="date" required /></div>
-              </div>
-              <button type="submit" class="btn btn-lime">Add expense</button>
-            </form>
-            <div class="cost-desk-divider"></div>
-            <div class="cost-desk-list-heading"><strong>Latest expenses</strong><span id="expenseRecordCount">0</span></div>
-            <div id="adminExpenseList" class="expense-list"></div>
-          </aside>
-        </div>
-      </section>
-
-      <section class="admin-secondary-grid">
-        <div class="panel-card">
-          <div class="panel-header">
-            <div><h2>Provider mix</h2><p>Live business registrations by service sector.</p></div>
-            <span class="badge badge-neutral">NETWORK</span>
-          </div>
-          <div class="chart-wrapper admin-sector-chart">
-            <canvas id="sectorDistributionChart"></canvas>
-            <p id="sectorChartEmpty" class="admin-chart-empty" hidden>No provider sectors to chart yet.</p>
-          </div>
-        </div>
-
+      <section class="admin-secondary-grid admin-activity-grid">
         <section class="panel-card">
           <div class="panel-header">
-            <div><h2>Live activity stream</h2><p>Recent changes from connected customer and business workflows.</p></div>
+            <div><h2>Latest activity</h2><p>Bookings, cancellations and recovered slots as they happen.</p></div>
             <span class="admin-live-pill"><span></span> SYNCED</span>
           </div>
+          <div id="adminToday" class="admin-today"></div>
           <div id="adminActivityFeed" class="admin-activity-feed"></div>
         </section>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <div><h2>Provider mix</h2><p>Hospitals and clinics by type of service.</p></div>
+          </div>
+          <ul id="sectorList" class="sector-list"></ul>
+        </div>
       </section>
 
       <section class="panel-card">
@@ -189,16 +187,30 @@
           </table>
         </div>
       </section>
+
+      <details class="admin-danger">
+        <summary>Reset platform data</summary>
+        <div>
+          <p>This permanently clears every hospital, patient, booking, payment, expense and support record. Only the administrator account is kept. It cannot be undone.</p>
+          <label for="resetConfirmWord">Type RESET to unlock the button</label>
+          <div class="admin-danger-row">
+            <input id="resetConfirmWord" type="text" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn btn-coral btn-sm" id="resetDemoStateBtn" disabled>Reset Demo Data</button>
+          </div>
+        </div>
+      </details>
     </main>
   </div>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="../../js/config.js?v=9edd84a9"></script>
-  <script src="../../js/ui.js?v=9edd84a9"></script>
-  <script src="../../js/api.js?v=9edd84a9"></script>
-  <script src="../../js/auth.js?v=9edd84a9"></script>
-  <script src="../../js/admin-dashboard.js?v=9edd84a9"></script>
+  <script src="../../js/config.js?v=3ecd8883"></script>
+  <script src="../../js/ui.js?v=3ecd8883"></script>
+  <script src="../../js/api.js?v=3ecd8883"></script>
+  <script src="../../js/auth.js?v=3ecd8883"></script>
+  <script src="../../js/admin-ui.js?v=3ecd8883"></script>
+  <script src="../../js/admin-account.js?v=3ecd8883"></script>
+  <script src="../../js/admin-dashboard.js?v=3ecd8883"></script>
 </body>
 </html>

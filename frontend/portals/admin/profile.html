@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Profile | SecondServe Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script src="../../js/admin-prefs.js?v=3ecd8883"></script>
+  <link rel="stylesheet" href="../../css/variables.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/reset.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/components.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/dashboard.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin-polish.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin-shell.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin-account.css?v=3ecd8883" />
+  <link rel="stylesheet" href="../../css/admin-dark.css?v=3ecd8883" />
+  <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+</head>
+<body data-page="admin-profile">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <a href="dashboard.html" class="brand-logo">
+          <span class="brand-mark" aria-hidden="true"><svg class="brand-s" viewBox="4 0 56 64" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path stroke="#fff" d="M50 11H24a10.5 10.5 0 0 0 0 21h3" /><path stroke="#FFC2D2" d="M14 53h26a10.5 10.5 0 0 0 0-21h-3" /></svg></span>
+          <span>SecondServe</span>
+        </a>
+
+        <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="adminMenu">
+          <span class="menu-lines" aria-hidden="true"></span><span class="menu-word">Menu</span>
+        </button>
+        <nav class="sidebar-nav" id="adminMenu" aria-label="Platform administration">
+          <span class="sidebar-label">Overview</span>
+          <a href="dashboard.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>
+            <span>Platform Telemetry</span>
+          </a>
+          <span class="sidebar-label">Manage</span>
+          <a href="businesses.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Business Verification</span>
+          </a>
+          <a href="doctors.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><path d="M12 11v10M7 16h10"/></svg>
+            <span>Doctor Accounts</span>
+          </a>
+          <a href="users.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Customer Directory</span>
+          </a>
+          <a href="subscriptions.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            <span>Hospital Subscriptions</span>
+          </a>
+          <span class="sidebar-label">Reports and rules</span>
+          <a href="reports.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Audit &amp; Disputes</span>
+          </a>
+          <a href="recovery-rules.html" class="nav-item">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Recovery Rules Studio</span>
+          </a>
+          <span class="sidebar-label">Account</span>
+          <a href="profile.html" class="nav-item is-active" aria-current="page">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            <span>My Profile</span>
+          </a>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <a class="user-chip" href="profile.html" aria-label="Open my profile">
+          <div class="user-avatar" id="adminAvatar">AD</div>
+          <div class="user-meta">
+            <strong id="adminUserName">Administrator</strong>
+            <span>Platform administration</span>
+          </div>
+        </a>
+        <button type="button" class="btn-logout" id="logoutBtn">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-workspace">
+      <div class="account-center">
+        <aside class="account-pass" aria-label="Administrator">
+          <div class="pass-top">
+            <span class="pass-slot" aria-hidden="true"></span>
+            <div class="profile-avatar" id="profileAvatar" aria-hidden="true">AD</div>
+            <div class="pass-who">
+              <h1 id="profileHeading">My profile</h1>
+              <p id="profileEmailLine"></p>
+            </div>
+          </div>
+          <div class="pass-stub">
+            <dl>
+              <div><dt>Role</dt><dd>Platform administrator</dd></div>
+              <div hidden><dt>Status</dt><dd id="profileStatus"></dd></div>
+              <div hidden><dt>Admin since</dt><dd id="profileSince"></dd></div>
+              <div hidden><dt>Last change</dt><dd id="profileUpdated"></dd></div>
+            </dl>
+            <a class="btn btn-primary" id="editProfile" href="#personal" data-open-tab="personal">Edit profile</a>
+          </div>
+        </aside>
+
+        <div class="account-main">
+          <p class="account-notice" id="accountNotice" role="status" hidden></p>
+          <div class="admin-tabs account-tiles" role="tablist" aria-label="Account sections">
+            <button type="button" role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg><span>Overview</span><small id="tile-overview">At a glance</small></button>
+            <button type="button" role="tab" id="tab-personal" data-tab="personal" aria-controls="panel-personal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Personal</span><small id="tile-personal">Name and phone</small></button>
+            <button type="button" role="tab" id="tab-security" data-tab="security" aria-controls="panel-security"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>Security</span><small id="tile-security">Password</small></button>
+            <button type="button" role="tab" id="tab-preferences" data-tab="preferences" aria-controls="panel-preferences"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Preferences</span><small id="tile-preferences">Your theme</small></button>
+            <button type="button" role="tab" id="tab-notifications" data-tab="notifications" aria-controls="panel-notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span>Notifications</span><small id="tile-notifications">What is new</small></button>
+            <button type="button" role="tab" id="tab-activity" data-tab="activity" aria-controls="panel-activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Activity</span><small id="tile-activity">Your history</small></button>
+            <button type="button" role="tab" id="tab-access" data-tab="access" aria-controls="panel-access"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 8-8M16 7l3 3"/></svg><span>Access</span><small id="tile-access">Full access</small></button>
+            <button type="button" role="tab" id="tab-account" data-tab="account" aria-controls="panel-account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h5M7 14h10"/></svg><span>Account</span><small id="tile-account">Your data</small></button>
+          </div>
+
+        <div class="account-panels">
+          <section class="account-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
+            <h2>Your account at a glance</h2>
+            <div class="account-glance" data-needs-server>
+              <a href="#security" data-open-tab="security"><span>Password</span><strong id="glancePassword">…</strong></a>
+              <a href="#security" data-open-tab="security"><span>Signed in on</span><strong id="glanceSessions">…</strong></a>
+              <a href="#security" data-open-tab="security"><span>Previous sign-in</span><strong id="glanceLogin">…</strong></a>
+              <a href="#notifications" data-open-tab="notifications"><span>Notifications</span><strong id="glanceNotices">…</strong></a>
+            </div>
+            <p class="account-tip">Do you see a device or sign-in you do not know? <a href="#security" data-open-tab="security">Change your password</a>. This also signs out every other device.</p>
+            <div class="account-block" data-needs-server>
+              <h2>Latest on your account</h2>
+              <ul class="account-list" id="recentList"><li class="account-empty">Your sign-ins and changes will appear here.</li></ul>
+            </div>
+          </section>
+
+          <section class="account-panel" id="panel-personal" role="tabpanel" aria-labelledby="tab-personal" hidden>
+            <h2>Personal information</h2>
+            <p>Your name and picture appear in the left menu of the admin portal.</p>
+            <div class="account-photo" data-needs-server>
+              <div class="profile-avatar" id="photoPreview" aria-hidden="true">AD</div>
+              <div>
+                <strong>Profile picture</strong>
+                <small>JPG, PNG or WebP, up to 10 MB. The middle square is used.</small>
+                <div class="account-actions">
+                  <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" aria-label="Choose a profile picture" hidden />
+                  <button type="button" class="btn btn-outline btn-sm" id="photoChoose">Choose picture</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="photoSave" hidden>Save picture</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="photoCancel" hidden>Cancel</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="photoRemove" hidden>Remove</button>
+                </div>
+              </div>
+            </div>
+            <form id="adminProfileForm" class="account-form">
+              <div class="form-group">
+                <label for="profileName">Full name</label>
+                <input type="text" id="profileName" class="form-control" autocomplete="name" maxlength="80" required />
+              </div>
+              <div class="form-group">
+                <label for="profilePhone">Phone number <span>(optional)</span></label>
+                <input type="tel" id="profilePhone" class="form-control" autocomplete="tel" inputmode="tel" maxlength="20" pattern="[+0-9][0-9 \-]{6,19}" title="Enter a phone number using 7 to 20 digits, spaces, - or +." />
+              </div>
+              <div class="account-actions">
+                <button type="submit" class="btn btn-primary" id="profileSave">Save changes</button>
+                <button type="reset" class="btn btn-outline">Cancel</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="account-panel" id="panel-security" role="tabpanel" aria-labelledby="tab-security" hidden data-needs-server>
+            <h2>Change password</h2>
+            <p id="passwordAge">Your password is stored only in scrambled form on the secure server.</p>
+            <p class="account-done" id="passwordDone" tabindex="-1" role="status" hidden>Your password is changed. Every other device is signed out.</p>
+            <form id="passwordForm" class="account-password" novalidate>
+              <div class="account-form">
+                <input type="text" name="username" autocomplete="username" value="Platform administrator" hidden />
+                <div class="form-group">
+                  <label for="passwordCurrent">Current password</label>
+                  <div class="account-secret"><input type="password" id="passwordCurrent" class="form-control" autocomplete="current-password" maxlength="128" aria-describedby="passwordCurrentError" /><button type="button" data-show="passwordCurrent" aria-pressed="false" aria-label="Show current password">Show</button></div>
+                  <p class="account-error" id="passwordCurrentError" role="alert"></p>
+                </div>
+                <div class="form-group">
+                  <label for="passwordNew">New password</label>
+                  <div class="account-secret"><input type="password" id="passwordNew" class="form-control" autocomplete="new-password" maxlength="128" aria-describedby="passwordNewError" /><button type="button" data-show="passwordNew" aria-pressed="false" aria-label="Show new password">Show</button></div>
+                  <p class="account-error" id="passwordNewError" role="alert"></p>
+                </div>
+                <div class="form-group">
+                  <label for="passwordAgain">Confirm new password</label>
+                  <div class="account-secret"><input type="password" id="passwordAgain" class="form-control" autocomplete="new-password" maxlength="128" aria-describedby="passwordAgainError" /><button type="button" data-show="passwordAgain" aria-pressed="false" aria-label="Show confirm new password">Show</button></div>
+                  <p class="account-error" id="passwordAgainError" role="alert"></p>
+                </div>
+                <button type="submit" class="btn btn-primary" id="passwordSave">Save new password</button>
+              </div>
+              <div class="account-rules">
+                <strong>Your new password needs</strong>
+                <ul>
+                  <li data-rule="length">At least 8 characters</li>
+                  <li data-rule="upper">One uppercase letter</li>
+                  <li data-rule="lower">One lowercase letter</li>
+                  <li data-rule="number">One number</li>
+                  <li data-rule="special">One special character, such as ! or @</li>
+                </ul>
+                <div class="account-meter" id="passwordMeter" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <p id="passwordStrength" role="status"></p>
+              </div>
+            </form>
+
+            <div class="account-block">
+              <div class="account-title"><h2>Where you are signed in</h2><button type="button" class="btn btn-outline btn-sm" id="endOthers" hidden>Sign out all others</button></div>
+              <ul class="account-list" id="sessionList"></ul>
+            </div>
+            <div class="account-block">
+              <h2>Sign-in history</h2>
+              <ul class="account-list" id="loginHistory"></ul>
+              <button type="button" class="btn btn-outline btn-sm" id="loginMore" hidden>Show more</button>
+            </div>
+            <div class="account-block">
+              <h2>Security changes</h2>
+              <ul class="account-list" id="securityEvents"></ul>
+              <button type="button" class="btn btn-outline btn-sm" id="securityMore" hidden>Show more</button>
+            </div>
+            <div class="account-block">
+              <h2>Two-step sign-in <b class="account-tag is-quiet">Not set up</b></h2>
+              <p>This would ask for a code from your phone after your password. SecondServe does not have it yet, so there is nothing to turn on here.</p>
+            </div>
+          </section>
+
+          <section class="account-panel" id="panel-preferences" role="tabpanel" aria-labelledby="tab-preferences" hidden data-needs-server>
+            <h2>Preferences</h2>
+            <p>They are saved to your account, so they follow you to every device.</p>
+            <form id="preferencesForm" class="account-form account-wide">
+              <fieldset class="account-themes">
+                <legend>Theme of the admin portal</legend>
+                <label><input type="radio" name="theme" value="LIGHT" checked /><i class="theme-light" aria-hidden="true"></i>Light</label>
+                <label><input type="radio" name="theme" value="DARK" /><i class="theme-dark" aria-hidden="true"></i>Dark</label>
+                <label><input type="radio" name="theme" value="SYSTEM" /><i class="theme-system" aria-hidden="true"></i>Same as device</label>
+              </fieldset>
+              <div class="form-group"><label for="prefDate">Date format</label>
+                <select id="prefDate" class="form-control"><option value="LONG">31 Dec 2026</option><option value="DD/MM/YYYY">DD/MM/YYYY</option><option value="MM/DD/YYYY">MM/DD/YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option></select></div>
+              <div class="form-group"><label for="prefZone">Time zone</label>
+                <select id="prefZone" class="form-control"><option value="">Same as this device</option></select></div>
+              <div class="form-group"><label for="prefStart">First page after sign-in</label>
+                <select id="prefStart" class="form-control"><option value="dashboard">Platform Telemetry</option><option value="businesses">Business Verification</option><option value="doctors">Doctor Accounts</option><option value="users">Customer Directory</option><option value="subscriptions">Hospital Subscriptions</option><option value="reports">Audit &amp; Disputes</option></select></div>
+              <div class="form-group"><label for="prefTrend">Booking chart on the dashboard</label>
+                <select id="prefTrend" class="form-control"><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="0">All time</option></select></div>
+              <p class="account-tip">Language: English. SecondServe is not translated into other languages yet.</p>
+              <div class="account-actions">
+                <button type="submit" class="btn btn-primary" id="preferencesSave">Save preferences</button>
+                <button type="reset" class="btn btn-outline">Cancel</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="account-panel" id="panel-notifications" role="tabpanel" aria-labelledby="tab-notifications" hidden data-needs-server>
+            <div class="account-title"><h2>New for you</h2><button type="button" class="btn btn-outline btn-sm" id="noticesRead" hidden>Mark all as read</button></div>
+            <p id="noticeCount" role="status"></p>
+            <ul class="account-notices" id="noticeList"></ul>
+            <div class="account-block">
+              <h2>What to notify you about</h2>
+              <p>Notifications appear here, with a number beside My Profile in the menu.</p>
+              <label class="account-switch" for="notice-providers"><span><strong>New providers</strong><small>A hospital or clinic joins</small></span><input type="checkbox" role="switch" id="notice-providers" data-notice-type="providers" checked /></label>
+              <label class="account-switch" for="notice-customers"><span><strong>New customers</strong><small>A patient creates an account</small></span><input type="checkbox" role="switch" id="notice-customers" data-notice-type="customers" checked /></label>
+              <label class="account-switch" for="notice-bookings"><span><strong>Appointments</strong><small>A patient books</small></span><input type="checkbox" role="switch" id="notice-bookings" data-notice-type="bookings" checked /></label>
+              <label class="account-switch" for="notice-cancellations"><span><strong>Cancellations</strong><small>An appointment is cancelled</small></span><input type="checkbox" role="switch" id="notice-cancellations" data-notice-type="cancellations" checked /></label>
+              <label class="account-switch" for="notice-recoveries"><span><strong>Slot recovery</strong><small>A cancelled slot is filled again</small></span><input type="checkbox" role="switch" id="notice-recoveries" data-notice-type="recoveries" checked /></label>
+              <label class="account-switch" for="notice-alerts"><span><strong>Platform alerts</strong><small>Refund requests, disputes and support requests</small></span><input type="checkbox" role="switch" id="notice-alerts" data-notice-type="alerts" checked /></label>
+              <div class="account-switch"><span><strong>Security</strong><small>New devices, failed sign-ins and password changes</small></span><b class="account-tag">Always on</b></div>
+              <p class="account-tip">Email notifications are not available yet. They need a mail service connected to the server.</p>
+            </div>
+          </section>
+
+          <section class="account-panel" id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" hidden data-needs-server>
+            <h2>Activity history</h2>
+            <p>Actions on this account, newest first. Recording started when this page was added.</p>
+            <form id="activityFilters" class="account-filters">
+              <label>Search<input type="search" id="activitySearch" class="form-control" maxlength="80" placeholder="Name or action" /></label>
+              <label>Type<select id="activityCategory" class="form-control"><option value="">Everything</option><option value="ADMIN">Platform actions</option><option value="SIGN_IN">Sign-ins</option><option value="SECURITY">Security</option><option value="PROFILE">Profile</option><option value="SETTINGS">Preferences</option></select></label>
+              <label>From<input type="date" id="activityFrom" class="form-control" /></label>
+              <label>To<input type="date" id="activityTo" class="form-control" /></label>
+              <button type="reset" class="btn btn-outline">Clear</button>
+            </form>
+            <ul class="account-list account-timeline" id="activityList" aria-live="polite"></ul>
+            <button type="button" class="btn btn-outline btn-sm" id="activityMore" hidden>Show more</button>
+          </section>
+
+          <section class="account-panel" id="panel-access" role="tabpanel" aria-labelledby="tab-access" hidden>
+            <h2>Access and permissions</h2>
+            <p>SecondServe has one platform administrator. The role is set on the secure server and cannot be changed here, not even by you.</p>
+            <dl class="account-facts">
+              <div><dt>Role</dt><dd>Platform administrator</dd></div>
+              <div><dt>Access status</dt><dd id="accessStatus">…</dd></div>
+              <div><dt>Hospitals and clinics</dt><dd>See, verify and remove</dd></div>
+              <div><dt>Doctors</dt><dd>Create, approve and remove accounts</dd></div>
+              <div><dt>Patients</dt><dd>See, suspend and reactivate</dd></div>
+              <div><dt>Hospital plans</dt><dd>Assign and revoke</dd></div>
+              <div><dt>Reports</dt><dd>Payments, slots, disputes and support requests</dd></div>
+              <div><dt>Not allowed</dt><dd>Seeing anyone’s password, or adding another administrator</dd></div>
+            </dl>
+          </section>
+
+          <section class="account-panel" id="panel-account" role="tabpanel" aria-labelledby="tab-account" hidden>
+            <h2>Account information</h2>
+            <dl class="account-facts">
+              <div><dt>Sign-in email</dt><dd id="infoEmail"></dd></div>
+              <div><dt>Account status</dt><dd id="infoStatus">…</dd></div>
+              <div><dt>Role</dt><dd>Platform administrator</dd></div>
+              <div><dt>Created</dt><dd id="infoCreated"></dd></div>
+              <div><dt>Last changed</dt><dd id="infoUpdated">…</dd></div>
+            </dl>
+            <p class="account-tip">The sign-in email is set on the server and cannot be changed here.</p>
+            <div class="account-block">
+              <h2>Your data and privacy</h2>
+              <p>SecondServe keeps your name, email, phone, picture, preferences, the browser and device type of each sign-in, and the actions in your history. Your password is kept only in scrambled form and nobody can read it. Your exact location is not collected.</p>
+              <div class="account-actions">
+                <span data-needs-server><button type="button" class="btn btn-outline" id="downloadAccount">Download my information</button></span>
+                <a class="btn btn-outline" href="reports.html#support">Open support requests</a>
+                <button type="button" class="btn btn-outline" id="accountSignOut">Sign out</button>
+              </div>
+            </div>
+            <div class="account-block">
+              <h2>Closing this account</h2>
+              <p>This is the only administrator account. Closing it would lock everyone out of the platform’s management, so it is not offered here.</p>
+            </div>
+          </section>
+
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="../../js/config.js?v=3ecd8883"></script>
+  <script src="../../js/ui.js?v=3ecd8883"></script>
+  <script src="../../js/api.js?v=3ecd8883"></script>
+  <script src="../../js/auth.js?v=3ecd8883"></script>
+  <script src="../../js/admin-ui.js?v=3ecd8883"></script>
+  <script src="../../js/admin-account.js?v=3ecd8883"></script>
+  <script src="../../js/admin-account-page.js?v=3ecd8883"></script>
+  <script src="../../js/admin-dashboard.js?v=3ecd8883"></script>
+</body>
+</html>

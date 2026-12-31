@@ -12,6 +12,11 @@
   // Only this tab's active portal counts; the portal page still runs its own sign-in check.
   const role = read(sessionStorage, 'secondserve_active_role');
   const signedIn = PORTALS[role] && read(localStorage, `secondserve_session_${role}`);
+  if (role === 'ADMIN') {
+    // The administrator can choose the first page in their preferences.
+    const page = /"startPage":"(businesses|doctors|users|subscriptions|reports)"/.exec(read(localStorage, 'secondserve_admin_prefs') || '')?.[1];
+    if (page) PORTALS.ADMIN = `portals/admin/${page}.html`;
+  }
   const leave = () => location.replace(signedIn ? PORTALS[role] : 'login.html');
 
   const replay = new URLSearchParams(location.search).has('replay');

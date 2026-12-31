@@ -6,13 +6,16 @@
 
 let offerTimerInterval = null;
 let pendingOfferConfirmationId = null;
+// Nothing is saved before the latest cloud data has arrived.
+let customerDataSynced = false;
 
 document.addEventListener('DOMContentLoaded', async () => {
   const user = Auth.requireRole('CUSTOMER');
   if (!user) return;
 
-  let db = await MockBackend.syncNow();
+  let db = MockBackend.init();
   hydrateCustomerTopbar(user, db);
+  PortalUI.start();
 
   const page = document.body.dataset.page;
   const refreshPage = (latestDb) => {
@@ -25,7 +28,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (page === 'customer-profile') renderCustomerProfilePage(latestDb, user);
   };
 
+  // Show the data saved in this browser at once, then replace it with the latest cloud copy.
+  if ((db.businesses || []).length) {
+    refreshPage(db);
+    PortalUI.ready();
+  }
+  PortalUI.setSyncing(true);
+  try {
+    db = await MockBackend.syncNow();
+  } finally {
+    PortalUI.setSyncing(false);
+  }
+  customerDataSynced = true;
   refreshPage(db);
+  PortalUI.ready();
   bindOfferConfirmationDialog(user);
 
   // Pass on this customer's timed-out offers so slots never stay held.
@@ -284,8 +300,8 @@ function renderBookingConfirmations(db, user) {
             <span>${UI.escapeHtml(business?.name || 'Your provider')}</span>
           </div>
           <div class="confirmation-slot-time">
-            <span>${UI.escapeHtml(slot?.slotDate || notification.message || 'Appointment confirmed')}</span>
-            ${slot?.startTime ? `<strong>${UI.escapeHtml(slot.startTime)}${slot.endTime ? ` – ${UI.escapeHtml(slot.endTime)}` : ''}</strong>` : ''}
+            <span>${UI.escapeHtml((slot && UI.formatDay(slot.slotDate)) || notification.message || 'Appointment confirmed')}</span>
+            ${slot?.startTime ? `<strong>${UI.escapeHtml(UI.formatClock(slot.startTime))}${slot.endTime ? ` – ${UI.escapeHtml(UI.formatClock(slot.endTime))}` : ''}</strong>` : ''}
           </div>
         </article>
       `;
@@ -335,7 +351,7 @@ function openOfferConfirmation(db, user, offerId) {
   const rows = [
     ['Treatment', service?.name || 'Appointment'],
     ['Clinic', business?.name || 'Provider'],
-    ['Date & time', slot ? `${slot.slotDate} · ${slot.startTime}–${slot.endTime}` : 'Time unavailable'],
+    ['Date & time', slot ? UI.formatSlot(slot, true) : 'Time unavailable'],
     ['Appointment fee', UI.formatCurrency(service?.price || 0)]
   ];
   details.innerHTML = rows
@@ -445,7 +461,7 @@ function renderUrgentOffersBanner(db, user, activeOffers) {
               ${UI.escapeHtml(srv?.name || 'Appointment Slot')} — ${UI.escapeHtml(biz?.name || 'Provider')}
             </h2>
             <p style="color:#cbd5e1;font-size:14px;">
-              Slot Time: <strong class="mono-num" style="color:var(--color-lime);">${slot?.slotDate} · ${slot?.startTime} – ${slot?.endTime}</strong>
+              Slot Time: <strong class="mono-num" style="color:var(--color-lime);">${slot ? UI.escapeHtml(UI.formatSlot(slot, true)) : 'Time unavailable'}</strong>
               &nbsp;·&nbsp; Fee: <strong class="mono-num">${UI.formatCurrency(srv?.price || 0)}</strong>
             </p>
           </div>
@@ -622,7 +638,7 @@ function renderUpcomingPreview(db, activeBookings) {
         <tr>
           <td><strong>${UI.escapeHtml(biz?.name || 'Provider')}</strong></td>
           <td>${UI.escapeHtml(srv?.name || 'Service')}</td>
-          <td class="mono-num">${slot ? `${slot.slotDate} · ${slot.startTime}` : '—'}</td>
+          <td class="mono-num">${slot ? UI.escapeHtml(UI.formatSlot(slot)) : '—'}</td>
           <td>${b.status === 'PENDING_CONFIRMATION'
             ? '<span class="badge badge-coral">AWAITING PROVIDER CONFIRMATION</span>'
             : b.recovered
@@ -656,7 +672,7 @@ function renderActiveWaitlistCards(db, myWaitlist) {
           <h3 style="font-size:1rem;margin-bottom:4px;">${UI.escapeHtml(srv?.name || 'Service')}</h3>
           <p style="font-size:13px;color:var(--color-text-secondary);margin-bottom:10px;">${UI.escapeHtml(biz?.name || 'Business')}</p>
           <div class="mono-num" style="font-size:12px;padding:8px 10px;background:var(--color-canvas);border-radius:6px;">
-            Preferred: ${w.preferredDate} · ${w.timeStart}–${w.timeEnd}
+            Preferred: ${UI.escapeHtml(UI.formatSlot({ slotDate: w.preferredDate || 'Any date', startTime: w.timeStart || 'Any time', endTime: w.timeEnd }, true))}
           </div>
         </div>
       `;
@@ -835,7 +851,7 @@ function drawExploreDirectory(db, user, businesses) {
                     const srv = db.services.find((s) => s.id === slot.serviceId);
                     return `
                     <button type="button" class="btn btn-primary btn-sm mono-num" data-book-slot="${slot.id}">
-                      ${slot.slotDate} · ${slot.startTime} (${UI.escapeHtml(srv?.name || 'Slot')})
+                      ${UI.escapeHtml(UI.formatSlot(slot))} (${UI.escapeHtml(srv?.name || 'Slot')})
                     </button>
                   `;
                   })
@@ -1009,7 +1025,7 @@ function renderBookingsPage(db, user) {
         <tr>
           <td><strong>${UI.escapeHtml(biz?.name || 'Provider')}</strong></td>
           <td>${UI.escapeHtml(srv?.name || 'Service')}</td>
-          <td class="mono-num">${slot ? `${slot.slotDate} · ${slot.startTime}` : '—'}</td>
+          <td class="mono-num">${slot ? UI.escapeHtml(UI.formatSlot(slot)) : '—'}</td>
           <td>
             <span class="badge ${isCompletedAppointment ? 'badge-lime' : b.status === 'CONFIRMED' ? (b.recovered ? 'badge-lime' : 'badge-navy') : b.status === 'DECLINED' ? 'badge-neutral' : 'badge-coral'}">
               ${isCompletedAppointment ? 'COMPLETED' : b.status === 'PENDING_CONFIRMATION' ? 'AWAITING PROVIDER CONFIRMATION' : b.recovered && b.status === 'CONFIRMED' ? 'CONFIRMED (RECOVERED)' : b.status}
@@ -1037,7 +1053,17 @@ function renderBookingsPage(db, user) {
   bindPatientFeedbackButtons(tbody, user);
 
   tbody.querySelectorAll('[data-customer-cancel]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
+      if (!(await UI.confirmDialog({
+        title: 'Cancel this appointment?',
+        message: 'Your place will be offered to the next patient on the waiting list. This cannot be undone.',
+        confirmText: 'Yes, cancel it',
+        cancelText: 'Keep appointment',
+        tone: 'danger',
+        eyebrowText: 'SECONDSERVE · YOUR BOOKING',
+        noteText: 'If you have already paid, a refund request is sent to the clinic.'
+      }))) return;
+
       const latestDb = MockBackend.init();
       const bookingId = Number(btn.dataset.customerCancel);
       const booking = latestDb.bookings.find((b) => b.id === bookingId && b.customerId === user.id);
@@ -1048,6 +1074,7 @@ function renderBookingsPage(db, user) {
       }
 
       booking.status = 'CANCELLED';
+      booking.cancelledAt = new Date().toISOString();
       let slotUpdateMessage = 'Your appointment was cancelled.';
       if (booking.payment && booking.payment.status === 'CUSTOMER_CONFIRMED' &&
           booking.payment.refundStatus !== 'REQUESTED') {
@@ -1099,7 +1126,7 @@ function renderPatientFeedbackPage(db, user) {
           <div class="customer-feedback-appointment-copy">
             <strong>${UI.escapeHtml(service?.name || 'Appointment')}</strong>
             <span>${UI.escapeHtml(business?.name || 'Provider')}</span>
-            <small>${UI.escapeHtml(slot.slotDate)} · ${UI.escapeHtml(slot.startTime || '')}</small>
+            <small>${UI.escapeHtml(UI.formatSlot(slot))}</small>
           </div>
           <button type="button" class="btn btn-outline btn-sm" data-leave-feedback="${booking.id}">
             ${hasReview ? 'Edit feedback' : 'Leave feedback'}
@@ -1246,7 +1273,7 @@ function renderAppointmentDownloadPanel(db, user, bookings, containerId = 'appoi
         ? db.users.find((item) => item.id === business.ownerUserId || item.id === business.ownerId)
         : null;
       const appointmentDate = slot
-        ? `${slot.slotDate} · ${slot.startTime}${slot.endTime ? `–${slot.endTime}` : ''}`
+        ? UI.formatSlot(slot, true)
         : 'Appointment time unavailable';
 
       return `
@@ -1284,8 +1311,8 @@ function renderWaitlistHistory(db, entries) {
       const pendingOffer = db.offers.find((offer) => offer.waitlistId === entry.id && offer.status === 'PENDING');
       const offeredSlot = pendingOffer && db.slots.find((slot) => slot.id === pendingOffer.slotId);
       const displayedWindow = offeredSlot
-        ? `Offered: ${offeredSlot.slotDate} · ${offeredSlot.startTime}–${offeredSlot.endTime}`
-        : `Preferred: ${entry.preferredDate || 'Any date'} · ${entry.timeStart || 'Any time'}–${entry.timeEnd || ''}`;
+        ? `Offered: ${UI.formatSlot(offeredSlot, true)}`
+        : `Preferred: ${UI.formatSlot({ slotDate: entry.preferredDate || 'Any date', startTime: entry.timeStart || 'Any time', endTime: entry.timeEnd }, true)}`;
       const statusClass = entry.status === 'OFFERED' || entry.status === 'FULFILLED'
         ? 'badge-lime'
         : entry.status === 'WAITING'
@@ -1340,7 +1367,7 @@ function renderCustomerProfilePage(db, user) {
     }
   }
 
-  renderCustomerNotifications(db, user, 'customerNotificationsList', Infinity, true);
+  renderCustomerNotifications(db, user, 'customerNotificationsList', Infinity, customerDataSynced);
 }
 
 function renderCustomerNotifications(db, user, listId, limit, markAsRead) {

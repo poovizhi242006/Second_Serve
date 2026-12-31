@@ -120,6 +120,21 @@ const UI = {
     window.open(url, '_blank', 'noopener');
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
   },
+  // "2027-01-03" -> "Sun, 3 Jan 2027". Anything that is not a date is returned unchanged.
+  formatDay(day) {
+    const date = new Date(`${day}T12:00:00`);
+    return Number.isNaN(date.getTime()) ? String(day ?? '')
+      : date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  },
+  // "17:00" -> "5:00 PM"
+  formatClock(time) {
+    const parts = /^(\d{1,2}):(\d{2})/.exec(time || '');
+    return parts ? `${Number(parts[1]) % 12 || 12}:${parts[2]} ${Number(parts[1]) < 12 ? 'AM' : 'PM'}` : String(time ?? '');
+  },
+  formatSlot(slot, withEnd = false) {
+    const start = `${this.formatDay(slot.slotDate)} · ${this.formatClock(slot.startTime)}`;
+    return withEnd && slot.endTime ? `${start} – ${this.formatClock(slot.endTime)}` : start;
+  },
   confirmDialog({
     title,
     message,

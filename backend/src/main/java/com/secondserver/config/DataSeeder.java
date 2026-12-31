@@ -2,6 +2,7 @@ package com.secondserver.config;
 
 import com.secondserver.entity.*;
 import com.secondserver.repository.*;
+import com.secondserver.service.AdminAccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -18,6 +19,8 @@ public class DataSeeder implements CommandLineRunner {
     private final AppointmentSlotRepository slotRepo;
     private final WaitlistRepository waitlistRepo;
     private final PasswordEncoder passwordEncoder;
+    private final AdminAccountRepository adminAccountRepo;
+    private final AdminAccountService adminAccountService;
 
     @Value("${secondserve.admin.email:}")
     private String adminEmail;
@@ -104,17 +107,15 @@ public class DataSeeder implements CommandLineRunner {
         if (configuredAdmin != null) {
             // An address owned by a hospital or doctor cannot become the admin; keep the current one.
             if (configuredAdmin.getRole() != Role.ADMIN) return;
-            boolean passwordChanged = configuredAdmin.getPasswordHash() == null ||
-                    !passwordEncoder.matches(adminPassword, configuredAdmin.getPasswordHash());
-            if (passwordChanged || !configuredAdmin.isActive()) {
-                if (passwordChanged) configuredAdmin.setPasswordHash(passwordEncoder.encode(adminPassword));
+            applyConfiguredPassword(configuredAdmin);
+            if (!configuredAdmin.isActive()) {
                 configuredAdmin.setActive(true);
                 userRepo.save(configuredAdmin);
             }
             deactivateOtherAdmins(normalizedEmail);
             return;
         }
-        userRepo.save(User.builder()
+        User created = userRepo.save(User.builder()
                 .fullName("SecondServe Platform Admin")
                 .email(normalizedEmail)
                 .passwordHash(passwordEncoder.encode(adminPassword))
@@ -122,10 +123,28 @@ public class DataSeeder implements CommandLineRunner {
                 .verified(true)
                 .active(true)
                 .build());
+        applyConfiguredPassword(created);
         deactivateOtherAdmins(normalizedEmail);
     }
 
     // There is one platform administrator: a replaced admin account must stop working.
+    /**
+     * The password in the server settings is applied once. A password changed in the admin portal survives restarts,
+     * and entering a new value in the server settings still works as the way back in when the password is forgotten.
+     */
+    private void applyConfiguredPassword(User admin) {
+        AdminAccount account = adminAccountRepo.findById(admin.getId()).orElseGet(() -> new AdminAccount(admin.getId()));
+        if (account.getConfiguredPasswordHash() != null &&
+                passwordEncoder.matches(adminPassword, account.getConfiguredPasswordHash())) return;
+        if (admin.getPasswordHash() == null || !passwordEncoder.matches(adminPassword, admin.getPasswordHash())) {
+            admin.setPasswordHash(passwordEncoder.encode(adminPassword));
+            userRepo.save(admin);
+            adminAccountService.endSessions(admin.getId(), null);
+        }
+        account.setConfiguredPasswordHash(passwordEncoder.encode(adminPassword));
+        adminAccountRepo.save(account);
+    }
+
     private void deactivateOtherAdmins(String currentAdminEmail) {
         userRepo.findByRoleOrderByFullNameAsc(Role.ADMIN).stream()
                 .filter(admin -> admin.isActive() && !admin.getEmail().equalsIgnoreCase(currentAdminEmail))

@@ -1,0 +1,50 @@
+/* Dark theme of the admin portal: warm plum surfaces with the same berry accents. Loaded last. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #1D1117; --color-canvas-soft: #2C1B24; --color-canvas-deep: #38222D;
+  --color-surface: #271820; --color-surface-solid: #271820; --color-surface-elevated: #2E1D26;
+  --color-navy: #FBEAF0; --color-navy-soft: #EBCFD9;
+  --color-coral: #FF9DB8; --color-coral-soft: #47202F; --color-rose-tint: #2F1C25;
+  --color-success-bg: #12342A; --color-success-text: #8CE8C2; --color-warning-bg: #3A2519; --color-warning-text: #FFC795;
+  --color-text: #FBEAF0; --color-text-primary: #FBEAF0; --color-text-secondary: #D9BFC9; --color-text-muted: #BFA2AE;
+  --color-border: rgba(255,182,204,.16); --color-border-strong: rgba(255,182,204,.32); --color-border-glass: rgba(255,182,204,.14);
+  --shadow-sm: 0 12px 30px rgba(0,0,0,.28); --shadow-md: 0 18px 42px rgba(0,0,0,.4);
+  background: #1D1117;
+}
+[data-theme="dark"] body { background: radial-gradient(ellipse at 82% 0%, rgba(194,49,92,.2), transparent 34rem), #1D1117; color: var(--color-text); }
+[data-theme="dark"] body[data-page^="admin-"] .sidebar { background: linear-gradient(168deg, #6E1A36 0%, #7E2141 55%, #8F2A4C 100%); }
+[data-theme="dark"] .sidebar .brand-logo { color: #fff; }
+[data-theme="dark"] :is(.panel-card, .admin-kpi, .admin-panel, .table-responsive, .admin-danger, .card, .offer-confirm-dialog, dialog) { background: var(--color-surface-solid); border-color: var(--color-border); color: var(--color-text); }
+[data-theme="dark"] body[data-page^="admin-"] :is(.admin-kpi, .over-card, .quick), [data-theme="dark"] .account-glance { border-color: rgba(255,182,204,.2); background: linear-gradient(160deg, #3A202C 10%, #4B2536); }
+[data-theme="dark"] :is(.admin-kpi, .over-card, .account-glance) :is(strong, span, p, small) { color: var(--color-text); }
+[data-theme="dark"] body[data-page^="admin-"] .admin-kpi > span:not([aria-hidden]) { color: #EBCFD9; }
+[data-theme="dark"] .account-glance a { border-color: rgba(255,182,204,.16); }
+[data-theme="dark"] .account-glance a:hover { background: rgba(255,255,255,.06); }
+[data-theme="dark"] .over-ring circle { stroke: rgba(255,255,255,.14); }
+[data-theme="dark"] .over-ring .over-ring-value { stroke: #FF8FAE; }
+[data-theme="dark"] :is(.form-control, .admin-search input, .admin-danger-row input, select, textarea) { border-color: var(--color-border-strong); background-color: #1D1117; color: var(--color-text); }
+[data-theme="dark"] ::placeholder { color: #BFA2AE; }
+[data-theme="dark"] :is(.btn-outline, .admin-chips button, .admin-tabs:not(.account-tiles) button):not([aria-pressed="true"], [aria-selected="true"]) { border-color: var(--color-border-strong); background: #33202A; color: var(--color-text); }
+[data-theme="dark"] .btn-outline:hover:not(:disabled) { background: #45293A; color: #fff; }
+[data-theme="dark"] .btn-coral { background: #47202F; border-color: rgba(255,157,184,.35); color: #FFC4D4; }
+[data-theme="dark"] :is(.badge-coral, .badge-neutral, .account-tag) { background: #51263A; color: #FFC4D4; }
+[data-theme="dark"] .badge-lime { background: #B8335A; color: #fff; }
+[data-theme="dark"] :is(.insight-range, .insight-stats div) { background: #1D1117; }
+[data-theme="dark"] .insight-stats .is-main { background: #47202F; }
+[data-theme="dark"] .insight-range button:hover { color: #fff; }
+[data-theme="dark"] .share-bed { stroke: #3A2530; }
+[data-theme="dark"] .quick-pair a { background: #33202A; }
+[data-theme="dark"] .quick-pair span { background: #47202F; color: #FFC4D4; }
+[data-theme="dark"] .data-table th { background: #2E1D26; color: #D9BFC9; }
+[data-theme="dark"] .data-table tbody tr:hover td, [data-theme="dark"] .admin-activity-item:hover { background: rgba(255,157,184,.07); }
+[data-theme="dark"] .pass-stub { box-shadow: none; }
+[data-theme="dark"] .account-error { color: #FF9DB8; }
+[data-theme="dark"] .account-form [aria-invalid] { border-color: #FF8FAE; }
+[data-theme="dark"] .data-table { background: transparent; }
+[data-theme="dark"] .hospital-plan-card { border-color: var(--color-border); background: var(--color-surface-solid); color: var(--color-text); }
+[data-theme="dark"] .hospital-plan-card.is-featured { border-color: #C2315C; background: linear-gradient(160deg, #3A202C 10%, #4B2536); }
+[data-theme="dark"] .plan-tag { border-color: transparent; background: #51263A; color: #FFC4D4; }
+[data-theme="dark"] .admin-live-pill { border-color: rgba(140,232,194,.3); background: #12342A; color: #8CE8C2; }
+[data-theme="dark"] .admin-eyebrow { color: #FF9DB8; }
+[data-theme="dark"] .rule-overview-card { border-color: rgba(255,182,204,.2); background: linear-gradient(160deg, #3A202C 10%, #4B2536); }
+[data-theme="dark"] .rule-overview-card .badge:not(.badge-lime) { background: #61304A; color: #FFD9E3; }

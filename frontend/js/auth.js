@@ -2,36 +2,6 @@
    SecondServe Session & Role-Based Access Control (RBAC) + Firebase Google Auth
    ========================================================================== */
 
-function bytesToHex(bytes) {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function hexToBytes(hex) {
-  return new Uint8Array(hex.match(/.{2}/g).map((byte) => parseInt(byte, 16)));
-}
-
-async function hashAdminPassword(password, salt) {
-  const cryptoApi = window.crypto;
-  if (!cryptoApi || !cryptoApi.subtle || typeof TextEncoder === 'undefined') {
-    throw new Error('Admin setup requires a secure browser context with Web Crypto support. Open the app through HTTPS or localhost.');
-  }
-  const saltBytes = salt || cryptoApi.getRandomValues(new Uint8Array(16));
-  const key = await cryptoApi.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits']
-  );
-  const bits = await cryptoApi.subtle.deriveBits({
-    name: 'PBKDF2',
-    salt: saltBytes,
-    iterations: 210000,
-    hash: 'SHA-256'
-  }, key, 256);
-  return { salt: bytesToHex(saltBytes), hash: bytesToHex(new Uint8Array(bits)) };
-}
-
 const Auth = {
   getRoleSessionKey(role) {
     return `${APP_CONFIG.STORAGE_KEYS.ROLE_SESSION_PREFIX}${role}`;
@@ -160,57 +130,15 @@ const Auth = {
     if (expectedRole === 'DOCTOR') {
       return this.loginFromBackend(cleanEmail, password, expectedRole);
     }
+    if (cleanEmail === APP_CONFIG.ADMIN_EMAIL.toLowerCase() && expectedRole !== 'CUSTOMER') {
+      return this.loginAdmin(cleanEmail, password);
+    }
 
     let latestDb = await MockBackend.syncNow();
     let matchedUser = this.findAccount(latestDb, cleanEmail);
     let firebaseAuthenticated = false;
 
-    // Auto-provision ADMIN in MockBackend if authenticated directly against the Render backend
-    if (!matchedUser && cleanEmail === APP_CONFIG.ADMIN_EMAIL.toLowerCase()) {
-      try {
-        const backendAuth = await BackendApi.login(cleanEmail, password);
-        if (backendAuth && backendAuth.role === 'ADMIN') {
-          const passwordRecord = await hashAdminPassword(password);
-          const adminUser = {
-            id: backendAuth.userId || Date.now(),
-            fullName: backendAuth.name || 'Platform Administrator',
-            email: cleanEmail,
-            passwordHash: passwordRecord.hash,
-            passwordSalt: passwordRecord.salt,
-            role: 'ADMIN',
-            status: 'ACTIVE',
-            createdAt: new Date().toISOString()
-          };
-          latestDb.users = latestDb.users.filter((u) => u.role !== 'ADMIN');
-          latestDb.users.push(adminUser);
-          latestDb.adminUserId = adminUser.id;
-          await MockBackend.save(latestDb);
-
-          const sessionUser = {
-            id: adminUser.id,
-            backendUserId: backendAuth.userId,
-            fullName: adminUser.fullName,
-            email: cleanEmail,
-            role: 'ADMIN',
-            status: 'ACTIVE'
-          };
-          this.saveSession(sessionUser, backendAuth.token);
-          return { ok: true, user: sessionUser, redirectUrl: this.getPortalUrl('ADMIN') };
-        }
-      } catch (err) {
-        return {
-          ok: false,
-          message: err.status === 401
-            ? 'Invalid email or password.'
-            : `Admin backend verification failed: ${err.message}`
-        };
-      }
-    }
-
-    // Admin setup stores a PBKDF2 credential in the app database, not Firebase Auth.
-    // Skip Firebase email/password sign-in for that account and authenticate its hash below.
-    if ((!matchedUser || matchedUser.role !== 'ADMIN') &&
-        typeof FirebaseBridge !== 'undefined' && FirebaseBridge.init() && FirebaseBridge.auth) {
+    if (typeof FirebaseBridge !== 'undefined' && FirebaseBridge.init() && FirebaseBridge.auth) {
       try {
         await FirebaseBridge.withTimeout(
           FirebaseBridge.auth.signInWithEmailAndPassword(cleanEmail, password),
@@ -229,34 +157,16 @@ const Auth = {
     if (!matchedUser) {
       return { ok: false, message: 'Invalid email or password.' };
     }
-    const adminUsingBusinessSignIn = expectedRole === 'BUSINESS' && matchedUser.role === 'ADMIN';
-    if (expectedRole && matchedUser.role !== expectedRole && !adminUsingBusinessSignIn) {
+    if (expectedRole && matchedUser.role !== expectedRole) {
       return {
         ok: false,
         message: `This account belongs to the ${matchedUser.role.toLowerCase()} portal.`
       };
     }
     if (matchedUser.role === 'ADMIN') {
-      if (matchedUser.email.toLowerCase() !== APP_CONFIG.ADMIN_EMAIL.toLowerCase()) {
-        return { ok: false, message: 'This email is not authorized as the platform administrator.' };
-      }
-      const adminCount = latestDb.users.filter((item) => item.role === 'ADMIN').length;
-      if (adminCount !== 1 || latestDb.adminUserId !== matchedUser.id) {
-        return { ok: false, message: 'This account is not the designated platform administrator.' };
-      }
-      if (!matchedUser.passwordHash || !matchedUser.passwordSalt) {
-        return { ok: false, message: 'Admin credentials need to be set up again.' };
-      }
-      let credentials;
-      try {
-        credentials = await hashAdminPassword(password, hexToBytes(matchedUser.passwordSalt));
-      } catch (error) {
-        return { ok: false, message: error.message };
-      }
-      if (credentials.hash !== matchedUser.passwordHash) {
-        return { ok: false, message: 'Invalid email or password.' };
-      }
-    } else if (!firebaseAuthenticated && matchedUser.password !== password) {
+      return { ok: false, message: 'This email is not authorized as the platform administrator.' };
+    }
+    if (!firebaseAuthenticated && matchedUser.password !== password) {
       return { ok: false, message: 'Invalid email or password.' };
     }
 
@@ -265,17 +175,11 @@ const Auth = {
     }
 
     let backendAuth = null;
-    if (matchedUser.role === 'BUSINESS' || matchedUser.role === 'ADMIN') {
+    if (matchedUser.role === 'BUSINESS') {
       try {
         backendAuth = await BackendApi.login(cleanEmail, password);
       } catch (error) {
-        if (matchedUser.role === 'ADMIN' && error.status === 401) {
-          return {
-            ok: false,
-            message: 'Your admin credentials were accepted in this browser, but the secure backend has no matching admin account. Provision it with the same email and password using SECOND_SERVE_ADMIN_EMAIL and SECOND_SERVE_ADMIN_PASSWORD, then restart the backend.'
-          };
-        }
-        if (matchedUser.role !== 'BUSINESS' || error.status !== 401) {
+        if (error.status !== 401) {
           return {
             ok: false,
             message: `Secure hospital access could not be verified: ${error.message}`
@@ -348,16 +252,71 @@ const Auth = {
       if (backendAuth.role === 'DOCTOR') {
         return this.startBackendSession(backendAuth);
       }
-      if (backendAuth.role !== 'BUSINESS' && backendAuth.role !== 'ADMIN') {
+      if (backendAuth.role === 'ADMIN') return this.startAdminSession(backendAuth);
+      if (backendAuth.role !== 'BUSINESS') {
         return { ok: false, message: 'Invalid email or password.' };
       }
     } catch (error) {
+      if (error.status === 401 && email.trim().toLowerCase() === APP_CONFIG.ADMIN_EMAIL.toLowerCase()) {
+        return { ok: false, message: 'Invalid email or password.' };
+      }
       if (error.status !== 401) {
         return { ok: false, unavailable: true, message: `Secure sign-in failed: ${error.message}` };
       }
     }
 
     return this.login(email, password, 'BUSINESS');
+  },
+
+  // The administrator's password lives only on the secure server, which alone decides if it is right.
+  async loginAdmin(email, password) {
+    let backendAuth;
+    try {
+      backendAuth = await BackendApi.login(email, password);
+    } catch (error) {
+      return { ok: false, message: error.status === 401 ? 'Invalid email or password.' : `Secure sign-in failed: ${error.message}` };
+    }
+    if (backendAuth.role !== 'ADMIN') return { ok: false, message: 'Invalid email or password.' };
+    return this.startAdminSession(backendAuth);
+  },
+
+  async startAdminSession(backendAuth) {
+    const email = String(backendAuth.email || '').trim().toLowerCase();
+    if (email !== APP_CONFIG.ADMIN_EMAIL.toLowerCase()) {
+      return { ok: false, message: 'This email is not authorized as the platform administrator.' };
+    }
+    const db = await MockBackend.syncNow();
+    const admins = db.users.filter((item) => item.role === 'ADMIN');
+    let admin = admins.find((item) => item.email.toLowerCase() === email);
+    if (!admin) {
+      admin = {
+        id: backendAuth.userId,
+        fullName: backendAuth.name || 'Platform Administrator',
+        email,
+        role: 'ADMIN',
+        status: 'ACTIVE',
+        createdAt: new Date().toISOString()
+      };
+      // An older administrator record with another email is replaced by the designated one.
+      db.users = [...db.users.filter((item) => item.role !== 'ADMIN'), admin];
+      db.adminUserId = admin.id;
+      await MockBackend.save(db);
+    } else if (admins.length !== 1 || db.adminUserId !== admin.id) {
+      return { ok: false, message: 'This account is not the designated platform administrator.' };
+    } else if (backendAuth.serverManagedPassword && admin.passwordHash) {
+      // Older versions also kept a scrambled password in the shared database. It is no longer used.
+      delete admin.passwordHash;
+      delete admin.passwordSalt;
+      await MockBackend.save(db);
+    }
+    const { password, passwordHash, passwordSalt, ...sessionUser } = admin;
+    sessionUser.backendUserId = backendAuth.userId;
+    this.saveSession(sessionUser, backendAuth.token);
+    try {
+      const account = await BackendApi.request('/admin/account', { timeoutMs: 6000 });
+      if (account?.preferences) localStorage.setItem('secondserve_admin_prefs', JSON.stringify(account.preferences));
+    } catch { /* the portal loads the preferences again after it opens */ }
+    return { ok: true, user: sessionUser, redirectUrl: this.getPortalUrl('ADMIN') };
   },
 
   startBackendSession(backendAuth) {
@@ -404,13 +363,6 @@ const Auth = {
       return { ok: false, message: 'That email is already used by another account.' };
     }
 
-    let passwordRecord;
-    try {
-      passwordRecord = await hashAdminPassword(password);
-    } catch (error) {
-      return { ok: false, message: error.message };
-    }
-
     const latestDb = await MockBackend.syncNow();
     if (latestDb.adminUserId || latestDb.users.some((user) => user.role === 'ADMIN')) {
       return { ok: false, message: 'The platform administrator was set up in another session. Sign in with that account.' };
@@ -436,8 +388,6 @@ const Auth = {
       id: Date.now(),
       fullName,
       email,
-      passwordHash: passwordRecord.hash,
-      passwordSalt: passwordRecord.salt,
       role: 'ADMIN',
       status: 'ACTIVE',
       createdAt: new Date().toISOString()
@@ -637,16 +587,13 @@ const Auth = {
       return refuse(`This Google account belongs to the ${String(backendAuth.role).toLowerCase()} portal.`);
     }
     if (backendAuth.role === 'DOCTOR') return this.startBackendSession(backendAuth);
+    if (backendAuth.role === 'ADMIN') return this.startAdminSession(backendAuth);
 
     const db = await MockBackend.syncNow();
     const email = String(backendAuth.email).trim().toLowerCase();
     const account = db.users.find((item) => item.email.toLowerCase() === email && item.role === backendAuth.role);
     if (!account) {
       return refuse('Sign in once with your email and password to finish setting up this portal. Google will work after that.');
-    }
-    if (account.role === 'ADMIN' &&
-        (db.adminUserId !== account.id || db.users.filter((item) => item.role === 'ADMIN').length !== 1)) {
-      return refuse('This account is not the designated platform administrator.');
     }
     if (account.status === 'SUSPENDED') return refuse('This account has been suspended by an administrator.');
 
@@ -753,8 +700,18 @@ const Auth = {
     if (role === 'BUSINESS') return `${depth}portals/business/hospital-dashboard.html`;
     if (role === 'DOCTOR') return `${depth}portals/business/hospital-dashboard.html`;
     if (role === 'CUSTOMER') return `${depth}portals/customer/dashboard.html`;
-    if (role === 'ADMIN') return `${depth}portals/admin/dashboard.html`;
+    if (role === 'ADMIN') return `${depth}portals/admin/${this.getAdminStartPage()}.html`;
     return `${depth}index.html`;
+  },
+
+  // The administrator can choose the first page in their preferences.
+  getAdminStartPage() {
+    try {
+      const page = JSON.parse(localStorage.getItem('secondserve_admin_prefs') || '{}').startPage;
+      return ['businesses', 'doctors', 'users', 'subscriptions', 'reports'].includes(page) ? page : 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
   },
 
   getLoginUrl() {
@@ -801,8 +758,23 @@ const Auth = {
     return user;
   },
 
+  // Used when the server says this admin sign-in has ended or expired.
+  endAdminSession() {
+    localStorage.removeItem(this.getRoleSessionKey('ADMIN'));
+    localStorage.removeItem('secondserve_admin_photo');
+    sessionStorage.removeItem(APP_CONFIG.STORAGE_KEYS.ACTIVE_ROLE);
+    window.location.href = this.getLoginUrl();
+  },
+
   logout() {
     const user = this.getCurrentUser();
+    if (user?.role === 'ADMIN') {
+      localStorage.removeItem('secondserve_admin_photo');
+      // Ends the session on the server too; keepalive lets it finish while the page closes.
+      fetch(`${APP_CONFIG.API_BASE_URL}/admin/account/sign-out`, {
+        method: 'POST', keepalive: true, headers: { Authorization: `Bearer ${this.getBackendToken('ADMIN')}` }
+      }).catch(() => {});
+    }
     if (typeof FirebaseBridge !== 'undefined' && FirebaseBridge.auth) {
       FirebaseBridge.auth.signOut().catch(() => {});
     }

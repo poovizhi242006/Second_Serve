@@ -75,7 +75,7 @@
 }
 
 .demo-nav-disabled {
-  color: rgba(255, 240, 245, 0.46);
+  color: rgba(255, 236, 241, 0.72);
   cursor: default;
 }
 
@@ -86,7 +86,7 @@
 
 .demo-sidebar-note {
   padding: 10px 8px;
-  color: rgba(255, 214, 226, 0.62);
+  color: #FFDCE6;
   font-size: 0.72rem;
   text-align: center;
 }
@@ -117,3 +117,5 @@
     width: 100%;
   }
 }
+
+.customer-demo-private h2 { color: #fff; }

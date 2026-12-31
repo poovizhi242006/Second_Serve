@@ -22,7 +22,10 @@
     };
   }
 
+  let synced = false;
+
   function requestRefundForCancelledBookings() {
+    if (!synced) return;
     let updated = false;
     db.bookings
       .filter((booking) => booking.customerId === user.id && booking.status === 'CANCELLED')
@@ -73,7 +76,7 @@
     const serviceName = details.service ? details.service.name : 'Appointment';
     const businessName = details.business ? details.business.name : 'Clinic';
     const appointmentTime = details.slot
-      ? `${details.slot.slotDate} · ${details.slot.startTime}`
+      ? UI.formatSlot(details.slot)
       : 'Appointment time unavailable';
     const amount = payment ? payment.amount : (details.service ? details.service.price : 0);
     const canPay = booking.status === 'CONFIRMED' && state.filter === 'DUE' && Number(amount) > 0;
@@ -181,7 +184,7 @@
     document.getElementById('payClinicName').textContent = business?.name || 'Clinic';
     document.getElementById('payServiceName').textContent = service.name;
     document.getElementById('payAppointmentTime').textContent = slot
-      ? `${slot.slotDate} · ${slot.startTime}${slot.endTime ? `–${slot.endTime}` : ''}`
+      ? UI.formatSlot(slot, true)
       : 'Time unavailable';
     document.getElementById('payAppointmentAmount').textContent = money(amount);
     document.getElementById('checkoutPatientName').value = booking.patientDetails?.fullName || user.fullName || '';
@@ -370,8 +373,22 @@
     if (nameElement) nameElement.textContent = userName;
     if (avatarElement) avatarElement.textContent = userName.slice(0, 2).toUpperCase();
     document.getElementById('logoutBtn').addEventListener('click', () => Auth.logout());
-    db = await MockBackend.syncNow();
+    PortalUI.start();
+    // Show the saved copy at once, then the latest cloud data. Refund requests are only recorded on the latest data.
+    db = MockBackend.init();
+    if ((db.businesses || []).length) {
+      render();
+      PortalUI.ready();
+    }
+    PortalUI.setSyncing(true);
+    try {
+      db = await MockBackend.syncNow();
+    } finally {
+      PortalUI.setSyncing(false);
+    }
+    synced = true;
     render();
+    PortalUI.ready();
 
     document.querySelectorAll('[data-payment-filter]').forEach((button) => {
       button.addEventListener('click', () => {

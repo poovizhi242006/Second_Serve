@@ -6,8 +6,10 @@ import com.secondserver.dto.GoogleSignInRequest;
 import com.secondserver.dto.LoginRequest;
 import com.secondserver.dto.RegisterRequest;
 import com.secondserver.service.AuthService;
+import com.secondserver.service.ClientDevice;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,13 +26,15 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public AuthResponse login(@Valid @RequestBody LoginRequest request,
+                              @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String agent) {
+        return authService.login(request, ClientDevice.from(agent));
     }
 
     @PostMapping("/google")
-    public AuthResponse loginWithGoogle(@Valid @RequestBody GoogleSignInRequest request) {
-        return authService.loginWithGoogle(request.getIdToken());
+    public AuthResponse loginWithGoogle(@Valid @RequestBody GoogleSignInRequest request,
+                                        @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String agent) {
+        return authService.loginWithGoogle(request.getIdToken(), ClientDevice.from(agent));
     }
 
     @PostMapping("/doctor/activate")
